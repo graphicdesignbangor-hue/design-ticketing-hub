@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DesignOps - Ticketing & Brief Hub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.https://googleapis.com" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #09090b; color: #f4f4f5; }
+    /* Custom Dark Sleek Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+    /* Sembunyikan scrollbar di dalam widget agar tidak bertumpuk */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-indigo-500 selection:text-white">
+  <!-- LAYAR LOGIN (Baris 22) -->
+  <div id="login-screen" class="fixed inset-0 z-50 bg-[#09090b] flex items-center justify-center p-4">
+    <div class="bg-zinc-900/80 border border-zinc-800 rounded-2xl max-w-sm w-full p-7 shadow-2xl space-y-6">
+      <div class="text-center space-y-1.5">
+<img src="logo.png" alt="Logo" class="h-11 w-auto mx-auto mb-3 object-contain">
+        <h1 class="text-xl font-bold text-zinc-100">Login DesignHub</h1>
+        <p class="text-xs text-zinc-400">Masuk menggunakan akun divisi atau tim desain</p>
+      </div>
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-zinc-400 mb-1">Username / Email</label>
+          <input type="text" id="login-user" required placeholder="Contoh: socmed / yovan.gd" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 focus:border-indigo-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-zinc-400 mb-1">Password</label>
+          <input type="password" id="login-pass" required placeholder="••••••••" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 focus:border-indigo-500 focus:outline-none">
+        </div>
+        <button type="submit" id="login-btn" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2.5 rounded-xl text-sm transition shadow-lg shadow-indigo-500/20">Masuk ke Dashboard</button>
+      </form>
+    </div>
+  </div>
+
+  <nav class="border-b border-zinc-800 bg-zinc-950/80 backdrop-blur-md sticky top-0 z-40">
+    <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-3">
+        <img src="logo.png" alt="Logo" class="h-8 w-auto object-contain">
+      </div>
+      </div>
+      <div class="flex bg-zinc-900 p-1 rounded-xl border border-zinc-800">
+        <button onclick="switchTab('dashboard')" id="tab-dashboard" class="px-4 py-1.5 rounded-lg text-sm font-medium bg-indigo-600 text-white transition">Board Desainer</button>
+        <button onclick="switchTab('form')" id="tab-form" class="px-4 py-1.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-white transition">+ Request Desain</button>
+        <button onclick="switchTab('report')" id="tab-report" class="px-4 py-1.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-white transition">📈 Monthly Report</button>
+      </div>
+      <!-- INFO AKUN & LOGOUT -->
+      <div class="flex items-center gap-3">
+        <div id="user-badge" class="hidden sm:flex items-center gap-2 text-xs bg-zinc-900 border border-zinc-800 px-3 py-1.5 rounded-xl">
+          <span id="user-name-display" class="font-semibold text-zinc-200">-</span>
+          <span id="user-role-display" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-400">-</span>
+        </div>
+        <button onclick="logoutUser()" class="text-xs text-zinc-400 hover:text-rose-400 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 px-3 py-1.5 rounded-xl transition">Keluar</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-6xl mx-auto px-6 py-8">
+    <section id="view-dashboard" class="space-y-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 class="text-2xl font-bold">Design Queue & Tracking</h1>
+          <p class="text-zinc-400 text-sm">Real time update.</p>
+        </div>
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto">
+          <input type="text" id="search-input" oninput="handleSearch(this.value)" placeholder="Cari tiket, divisi, brief, PIC..." class="bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none w-full sm:w-64">
+          <button onclick="selectUnassigned()" id="unassigned-btn" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-2 transition">
+            <span>Belum Di-assign</span>
+            <span id="unassigned-count" class="bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded-full text-[11px]">0</span>
+          </button>
+          <div class="relative">
+            <button onclick="togglePicDropdown()" id="pic-dropdown-btn" class="w-full sm:w-auto bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 px-4 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-3 transition">
+              <span id="pic-selected-label">PIC: Semua</span>
+              <span class="text-zinc-500">▾</span>
+            </button>
+            <div id="pic-dropdown-menu" class="hidden absolute right-0 mt-2 w-72 bg-zinc-900 border border-zinc-800 rounded-2xl p-2 shadow-2xl z-30 max-h-80 overflow-y-auto space-y-1"></div>
+          </div>
+          
+        </div>
+      </div>
+      <div id="loading-state" class="text-center py-20 text-zinc-500">Memuat data tiket dari server...</div>
+      <div id="ticket-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 hidden"></div>
+    </section>
+    <section id="view-form" class="hidden max-w-2xl mx-auto">
+      <div class="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-6 md:p-8 shadow-xl">
+        <h2 class="text-xl font-bold mb-1">Form Brief Desain Baru</h2>
+        <p class="text-zinc-400 text-sm mb-6">Isi detail kebutuhan secara lengkap agar tim desain bisa langsung eksekusi.</p>
+        <form id="request-form" class="space-y-5">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-zinc-400 mb-1.5">Email Pemohon <span class="text-rose-400">*</span></label>
+              <input type="email" name="email" required placeholder="nama@burgerbangor.com" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-zinc-400 mb-1.5">Divisi Pemohon <span class="text-rose-400">*</span></label>
+              <select name="divisi" required class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none">
+                <option value="HR">HR</option>
+                <option value="Marketing Support">Marketing Support</option>
+                <option value="Business Development">Business Development</option>
+                <option value="Community Event">Community Event</option>
+                <option value="Creative">Creative</option>
+                <option value="Twig">Twig</option>
+                <option value="Partnership">Partnership</option>
+                <option value="DIGMAR">DIGMAR</option>
+                <option value="Team Marketing">Team Marketing</option>
+                <option value="JAJOBA">JAJOBA</option>
+                <option value="Bangor fest">Bangor fest</option>
+                <option value="Bangor Care">Bangor Care</option>
+                <option value="Koordinator Konsultan">Koordinator Konsultan</option>
+                <option value="Bangor Run">Bangor Run</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-zinc-400 mb-1.5">Jenis Konten <span class="text-rose-400">*</span></label>
+              <select name="jenis_konten" required class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none">
+                <option value="Social Media">Social Media</option>
+                <option value="Marketing Tools">Marketing Tools</option>
+                <option value="Promo">Promo</option>
+                <option value="Recruitment">Recruitment</option>
+                <option value="ADS">ADS</option>
+                <option value="WEB">WEB</option>
+                <option value="Others">Others</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-zinc-400 mb-1.5">Tanggal Dibutuhkan <span class="text-rose-400">*</span></label>
+              <input type="date" name="deadline" required class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Urgency <span class="text-rose-400">*</span></label>
+            <select name="urgency" required class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none">
+              <option value="Low">Low</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="High">High</option>
+            </select>
+            <p class="text-[11px] text-amber-400/90 font-semibold mt-1.5">⚠️ TOLONG GUNAKAN DENGAN BIJAK! SESUAI KEBUTUHAN</p>
+          </div>
+
+          <!-- PANDUAN & TEMPLATE BRIEF WAJIB -->
+          <div class="bg-zinc-950/90 border border-indigo-500/30 rounded-xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-indigo-400">Contoh Format Design WAJIB (Cukup Copy-Paste):</span>
+              <button type="button" onclick="insertBriefTemplate()" class="text-[11px] font-medium bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/40 px-2.5 py-1 rounded-lg transition">Pakai Template Ini ↙</button>
+            </div>
+            <ul class="text-[11px] text-zinc-300 space-y-1 list-disc list-inside leading-relaxed">
+              <li><strong>Kebutuhan :</strong> Social Media (Burger Bangor/ Bangor Group/BangorFoodTruck/Pizza Ranjang/PKT)</li>
+              <li><strong>Ukuran :</strong> Poster A3 / Feeds / Story / Banner / Custom (22x33)</li>
+              <li><strong>Headline :</strong> Quotes of the day</li>
+              <li><strong>Brief :</strong> Buat Frame untuk quotes <em>"Kadang rutinitas terasa melelahkan..."</em></li>
+              <li><strong>Note :</strong> font nya yang tegas dan hindari warna hijau</li>
+            </ul>
+            <p class="text-[11px] text-zinc-400 border-t border-zinc-800 pt-2">Bukan berupa link atau sepatah kata. Brief yang jelas mempercepat pengerjaan desain.</p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Brief Design <span class="text-rose-400">*</span></label>
+            <textarea id="brief-textarea" name="brief" rows="5" required placeholder="Klik tombol 'Pakai Template Ini' di atas atau ketik format brief lengkap..." class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"></textarea>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-zinc-400 mb-1.5">Link Asset Foto/Gambar <span class="text-rose-400">*</span></label>
+              <input type="text" name="link_asset" required placeholder="Tempel link GDrive aset (atau ketik '-' jika tidak ada)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-zinc-400 mb-1.5">Referensi (Jika ada)</label>
+              <input type="text" name="referensi" placeholder="Referensi berupa link (Pinterest/GDrive)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none">
+            </div>
+          </div>
+
+          <button type="submit" id="submit-btn" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-3 rounded-xl transition shadow-lg shadow-indigo-500/20">Kirim Brief & Buat Tiket</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- HALAMAN MONTHLY REPORT & CHARTS -->
+    <section id="view-report" class="hidden space-y-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-zinc-900/60 border border-zinc-800 p-5 rounded-2xl">
+        <div>
+          <h1 class="text-xl font-bold text-zinc-100">Monthly Design Report</h1>
+          <p class="text-xs text-zinc-400 mt-0.5">Pilih bulan untuk melihat ringkasan performa, grafik divisi, dan distribusi PIC.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <select id="report-month-select" onchange="renderMonthlyReport()" class="bg-zinc-950 border border-zinc-700 text-zinc-100 text-xs font-medium rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-indigo-500"></select>
+          <button onclick="downloadReportCSV()" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 px-3.5 py-2.5 rounded-xl text-xs font-medium transition">⬇ Download CSV</button>
+          <button onclick="downloadReportPNG()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg shadow-indigo-500/20 transition">⬇ Download Chart (PNG)</button>
+        </div>
+      </div>
+
+      <!-- AREA YANG AKAN DI-EXPORT KE GAMBAR / PRESENTASI -->
+      <div id="report-capture-area" class="space-y-6 bg-[#09090b] p-2 rounded-2xl">
+        <!-- 4 KARTU RINGKASAN UTAMA -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-zinc-900/80 border border-zinc-800 p-5 rounded-2xl">
+            <div class="text-xs text-zinc-400 mb-1">Total Request Masuk</div>
+            <div id="rep-total" class="text-2xl font-bold text-zinc-100">0</div>
+            <div id="rep-month-label" class="text-[11px] text-indigo-400 mt-1">-</div>
+          </div>
+          <div class="bg-zinc-900/80 border border-zinc-800 p-5 rounded-2xl">
+            <div class="text-xs text-zinc-400 mb-1">Divisi Paling Banyak Request</div>
+            <div id="rep-top-div" class="text-lg font-bold text-zinc-100 truncate">-</div>
+            <div id="rep-top-div-count" class="text-[11px] text-emerald-400 mt-1">0 request</div>
+          </div>
+          <div class="bg-zinc-900/80 border border-zinc-800 p-5 rounded-2xl">
+            <div class="text-xs text-zinc-400 mb-1">Total Tiket Urgent (High)</div>
+            <div id="rep-total-high" class="text-2xl font-bold text-rose-400">0</div>
+            <div id="rep-high-pct" class="text-[11px] text-zinc-400 mt-1">0% dari total bulan ini</div>
+          </div>
+          <div class="bg-zinc-900/80 border border-zinc-800 p-5 rounded-2xl flex flex-col justify-between">
+            <div class="text-xs text-zinc-400 mb-2">🚨 Top Divisi Sering High</div>
+            <div id="rep-high-leaderboard" class="space-y-1.5 text-xs"></div>
+          </div>
+        </div>
+
+        <!-- 2 GRAFIK UTAMA (CHART.JS) -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-zinc-900/80 border border-zinc-800 p-5 rounded-2xl space-y-3">
+            <h3 class="text-sm font-bold text-zinc-100">🏢 Request per Divisi (Total vs High)</h3>
+            <div class="relative h-72 w-full">
+              <canvas id="chart-division"></canvas>
+            </div>
+          </div>
+          <div class="bg-zinc-900/80 border border-zinc-800 p-5 rounded-2xl space-y-3">
+            <h3 class="text-sm font-bold text-zinc-100">🎨 Jumlah Tiket Dipegang per PIC</h3>
+            <div class="relative h-72 w-full">
+              <canvas id="chart-pic"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+  </main>
+
+  <div id="brief-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeBriefModal()">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-2xl w-full p-6 md:p-8 shadow-2xl space-y-5 max-h-[90vh] flex flex-col" onclick="event.stopPropagation()">
+      <div class="flex items-start justify-between gap-4 border-b border-zinc-800 pb-4">
+        <div>
+          <div class="flex items-center gap-2 mb-1.5">
+            <span id="modal-id" class="text-xs font-mono font-bold text-indigo-400 bg-indigo-500/10 px-2.5 py-1 rounded-md"></span>
+            <span id="modal-urgency" class="text-xs px-2.5 py-0.5 rounded-md"></span>
+            <span id="modal-sisa" class="text-xs px-2.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30"></span>
+          </div>
+          <h3 id="modal-title" class="text-lg font-bold text-zinc-100"></h3>
+          <p id="modal-meta" class="text-xs text-zinc-400 mt-1"></p>
+        </div>
+        <button onclick="closeBriefModal()" class="text-zinc-400 hover:text-white bg-zinc-800 hover:bg-zinc-700 w-8 h-8 rounded-lg flex items-center justify-center transition">✕</button>
+      </div>
+      <div class="overflow-y-auto flex-1 space-y-3 pr-1">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Detail Brief & Copywriting</span>
+          <button onclick="copyBriefText()" id="copy-brief-btn" class="text-xs bg-zinc-800 hover:bg-zinc-700 text-indigo-300 px-3 py-1 rounded-lg transition">Salin Teks Brief</button>
+        </div>
+        <div id="modal-brief" class="text-sm text-zinc-200 leading-relaxed whitespace-pre-line bg-zinc-950 p-4 rounded-xl border border-zinc-800"></div>
+      </div>
+      <div id="modal-links" class="grid grid-cols-2 gap-3 pt-3 border-t border-zinc-800"></div>
+    </div>
+  </div>
+  
+  <!-- MODAL SUKSES TIKET BARU -->
+  <div id="success-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeSuccessModal()">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md w-full p-6 md:p-7 shadow-2xl text-center space-y-4" onclick="event.stopPropagation()">
+      <div class="w-12 h-12 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto text-xl font-bold">✓</div>
+      <div>
+        <h3 class="text-lg font-bold text-zinc-100">Brief Berhasil Terkirim!</h3>
+        <p class="text-xs text-zinc-400 mt-1">Tiket baru otomatis masuk ke antrean <strong class="text-zinc-200">Belum Di-assign</strong> dan tercatat di Spreadsheet.</p>
+      </div>
+      <div id="success-summary" class="bg-zinc-950 border border-zinc-800 rounded-xl p-3.5 text-left text-xs text-zinc-300 space-y-1.5"></div>
+      <button onclick="closeSuccessModal()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2.5 rounded-xl text-sm transition">Lihat Board Antrean</button>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION (POJOK KANAN BAWAH) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- TOMBOL TOGGLE MELAYANG DI PINGGIR KANAN LAYAR -->
+  <button onclick="toggleInsights()" id="insights-tab-btn" class="fixed right-0 top-28 z-40 bg-zinc-900/95 hover:bg-indigo-600 border border-r-0 border-zinc-700 hover:border-indigo-500 text-zinc-200 hover:text-white px-3 py-3 rounded-l-2xl shadow-2xl flex flex-col items-center gap-1.5 transition group">
+    <span class="text-base">📊</span>
+    <span class="text-[10px] font-bold tracking-wider uppercase [writing-mode:vertical-rl] rotate-180">Insights</span>
+  </button>
+
+  <!-- PANEL DRAWER INSIGHTS DI KANAN LAYAR -->
+  <aside id="insights-drawer" class="fixed top-16 right-0 bottom-0 w-80 sm:w-96 bg-zinc-950/95 backdrop-blur-xl border-l border-zinc-800 z-40 transform translate-x-full transition-transform duration-300 flex flex-col shadow-2xl">
+    <div class="p-5 border-b border-zinc-800 flex items-center justify-between">
+      <div>
+        <h2 class="text-sm font-bold text-zinc-100">Design Team Insights</h2>
+        <p class="text-[11px] text-zinc-400">Statistik live dari antrean & histori tiket</p>
+      </div>
+      <button onclick="toggleInsights()" class="w-8 h-8 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center transition">✕</button>
+    </div>
+
+    <div class="p-5 overflow-y-auto flex-1 space-y-5">
+      <!-- 1. TOP DESIGNER LEADERBOARD -->
+      <div class="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold text-zinc-100">🏆 Top Designer (Selesai)</h3>
+          <span class="text-[10px] text-zinc-500">Top 5</span>
+        </div>
+        <div id="widget-leaderboard" class="space-y-2 text-xs"></div>
+      </div>
+
+            <!-- 5. TOP DIVISI PALING SERING URGENT -->
+      <div class="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold text-zinc-100">🚨 Top Divisi Sering Urgent</h3>
+          <span class="text-[10px] text-rose-400 font-semibold">High</span>
+        </div>
+        <div id="widget-urgent-divisions" class="space-y-2 text-xs"></div>
+      </div>
+
+
+      <!-- 2. DEADLINE RADAR -->
+      <div class="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold text-zinc-100">🔥 Deadline Radar</h3>
+          <span id="radar-count" class="text-[10px] bg-rose-500/15 text-rose-400 px-2 py-0.5 rounded-full font-semibold">0</span>
+        </div>
+        <div id="widget-radar" class="space-y-2 max-h-48 overflow-y-auto pr-1 text-xs"></div>
+      </div>
+
+      <!-- 3. WORKLOAD BAR -->
+      <div class="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4 space-y-3">
+        <h3 class="text-xs font-bold text-zinc-100">📊 Beban Kerja Aktif</h3>
+        <div id="widget-workload" class="space-y-2.5 max-h-56 overflow-y-auto pr-1 text-xs"></div>
+      </div>
+
+      <!-- 4. TOP REQUESTER (DIVISI) -->
+      <div class="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4 space-y-3">
+        <h3 class="text-xs font-bold text-zinc-100">🏢 Top Requester (Divisi)</h3>
+        <div id="widget-divisions" class="space-y-2 text-xs"></div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+  <script src="app.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+</body>
+</html>
