@@ -10,9 +10,12 @@ const DESIGNERS = [
 let allTickets = [];
 let activeFilter = "Semua";
 let searchQuery = "";
+let visibleLimit = 30;
+let isRadarOnly = false;
 
 
-let currentUser = JSON.parse(localStorage.getItem("designhub_user") || "null");
+
+let currentUser = JSON.parse(localStorage.getItem("designhub_user") || sessionStorage.getItem("designhub_user") || "null");
 
 function applyRolePermissions() {
   const loginScreen = document.getElementById("login-screen");
@@ -25,15 +28,40 @@ function applyRolePermissions() {
   document.getElementById("user-name-display").innerText = currentUser.nama;
   document.getElementById("user-role-display").innerText = currentUser.role;
 
+  const initial = (currentUser.nama || "U").charAt(0).toUpperCase();
+  document.getElementById("nav-avatar-initial").innerText = initial;
+  document.getElementById("menu-avatar-initial").innerText = initial;
+
+  const navImg = document.getElementById("nav-avatar-img");
+  const menuImg = document.getElementById("menu-avatar-img");
+  if (currentUser.avatar && currentUser.avatar.startsWith("data:image")) {
+    navImg.src = currentUser.avatar; navImg.classList.remove("hidden");
+    menuImg.src = currentUser.avatar; menuImg.classList.remove("hidden");
+    document.getElementById("nav-avatar-initial").classList.add("hidden");
+    document.getElementById("menu-avatar-initial").classList.add("hidden");
+  } else {
+    navImg.classList.add("hidden");
+    menuImg.classList.add("hidden");
+    document.getElementById("nav-avatar-initial").classList.remove("hidden");
+    document.getElementById("menu-avatar-initial").classList.remove("hidden");
+  }
+
+  
   const isRequester = currentUser.role === "REQUESTER";
   // Sembunyikan Monthly Report & Insights dari Divisi Requester
   document.getElementById("tab-report").classList.toggle("hidden", isRequester);
   document.getElementById("insights-tab-btn").classList.toggle("hidden", isRequester);
   document.getElementById("insights-drawer").classList.toggle("hidden", isRequester);
+    document.getElementById("insights-tab-btn").classList.toggle("hidden", isRequester);
+  document.getElementById("insights-drawer").classList.toggle("hidden", isRequester);
+  const bcBtn = document.getElementById("broadcast-btn");
+  if (bcBtn) bcBtn.classList.toggle("hidden", currentUser.role !== "ADMIN");
 }
+
 
 function logoutUser() {
   localStorage.removeItem("designhub_user");
+  sessionStorage.removeItem("designhub_user");
   currentUser = null;
   location.reload();
 }
@@ -57,7 +85,12 @@ document.addEventListener("DOMContentLoaded", () => {
         const data = await res.json();
         if (data.status === "success") {
           currentUser = data.user;
-          localStorage.setItem("designhub_user", JSON.stringify(currentUser));
+const remember = document.getElementById("login-remember")?.checked;
+if (remember) {
+  localStorage.setItem("designhub_user", JSON.stringify(currentUser));
+} else {
+  sessionStorage.setItem("designhub_user", JSON.stringify(currentUser));
+}
           applyRolePermissions();
           renderFilters();
           renderTickets();
@@ -207,6 +240,17 @@ function selectCanceled() {
   renderTickets();
 }
 
+function selectRadar() {
+  isRadarOnly = !isRadarOnly;
+  visibleLimit = 30;
+  // Jika sebelumnya sedang membuka tab Selesai/Canceled, kembalikan ke Semua PIC agar Radar langsung menampilkan tiket aktif
+  if (isRadarOnly && (activeFilter === "COMPLETED" || activeFilter === "CANCELED")) {
+    activeFilter = "Semua";
+  }
+  renderFilters();
+  renderTickets();
+}
+
 
 
 document.addEventListener("click", (e) => {
@@ -274,10 +318,26 @@ function renderFilters() {
   m.innerHTML = "";
 
   const act = allTickets.filter(t => !isTicketInactive(t.progress));
+  const isDueRadar = (t) => {
+    if (t.sisa_hari === "" || t.sisa_hari === undefined || t.sisa_hari === null) return false;
+    const cleaned = String(t.sisa_hari).replace(/[^0-9.-]/g, "");
+    return cleaned !== "" && !isNaN(Number(cleaned)) && Number(cleaned) <= 1;
+  };
+
+  // Hitung jumlah tiket Radar (mengikuti filter PIC jika sedang dipilih)
+  const radarPool = activeFilter === "UNASSIGNED"
+    ? act.filter(t => !t.pic || t.pic.trim() === "" || t.pic.trim() === "-")
+    : (activeFilter === "Semua" || activeFilter === "COMPLETED" || activeFilter === "CANCELED")
+      ? act
+      : act.filter(t => (t.pic || "").toLowerCase() === activeFilter.toLowerCase());
+  const radarList = radarPool.filter(isDueRadar);
+
   const completedList = allTickets.filter(t => ["selesai", "done"].includes((t.progress || "").toLowerCase().trim()));
   const canceledList = allTickets.filter(t => (t.progress || "").toLowerCase().trim().includes("cancel"));
   const unassignedList = act.filter(t => !t.pic || t.pic.trim() === "" || t.pic.trim() === "-");
 
+  const rCount = document.getElementById("radar-btn-count");
+  if (rCount) rCount.innerText = radarList.length;
   if (uCount) uCount.innerText = unassignedList.length;
   const cCount = document.getElementById("completed-count");
   if (cCount) cCount.innerText = completedList.length;
@@ -288,24 +348,33 @@ function renderFilters() {
   const isCompletedMode = activeFilter === "COMPLETED";
   const isCanceledMode = activeFilter === "CANCELED";
 
+  const baseBtn = "h-9 whitespace-nowrap bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 px-3 rounded-xl text-xs font-medium flex items-center gap-2 transition";
+
+  const rBtn = document.getElementById("radar-btn");
+  if (rBtn) {
+    rBtn.className = isRadarOnly
+      ? "h-9 whitespace-nowrap bg-rose-600 border border-rose-500 text-white px-3 rounded-xl text-xs font-medium flex items-center gap-2 transition shadow-lg shadow-rose-500/20"
+      : baseBtn;
+  }
+
   if (uBtn) {
     uBtn.className = isUnassignedMode
-      ? "bg-indigo-600 border border-indigo-500 text-white px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-2 transition"
-      : "bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-2 transition";
+      ? "h-9 whitespace-nowrap bg-indigo-600 border border-indigo-500 text-white px-3 rounded-xl text-xs font-medium flex items-center gap-2 transition"
+      : baseBtn;
   }
 
   const cBtn = document.getElementById("completed-btn");
   if (cBtn) {
     cBtn.className = isCompletedMode
-      ? "bg-emerald-600 border border-emerald-500 text-white px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-2 transition"
-      : "bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-2 transition";
+      ? "h-9 whitespace-nowrap bg-emerald-600 border border-emerald-500 text-white px-3 rounded-xl text-xs font-medium flex items-center gap-2 transition"
+      : baseBtn;
   }
 
   const xBtn = document.getElementById("canceled-btn");
   if (xBtn) {
     xBtn.className = isCanceledMode
-      ? "bg-rose-600 border border-rose-500 text-white px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-2 transition"
-      : "bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-2 transition";
+      ? "h-9 whitespace-nowrap bg-zinc-700 border border-zinc-600 text-white px-3 rounded-xl text-xs font-medium flex items-center gap-2 transition"
+      : baseBtn;
   }
 
   const assignedList = act.filter(t => t.pic && t.pic.trim() !== "" && t.pic.trim() !== "-");
@@ -319,6 +388,7 @@ function renderFilters() {
 
   ["Semua", ...DESIGNERS].forEach(n => {
     const cnt = n === "Semua" ? assignedList.length : assignedList.filter(t => (t.pic || "").toLowerCase() === n.toLowerCase()).length;
+        if (n !== "Semua" && cnt === 0) return;
     const btn = document.createElement("button");
     btn.onclick = () => { activeFilter = n; m.classList.add("hidden"); renderFilters(); renderTickets(); };
     const sel = activeFilter === n;
@@ -351,6 +421,15 @@ function renderTickets() {
     filtered = activeTickets.filter(t => (t.pic || "").toLowerCase() === activeFilter.toLowerCase());
   }
 
+  if (isRadarOnly) {
+    filtered = filtered.filter(t => {
+      if (t.sisa_hari === "" || t.sisa_hari === undefined || t.sisa_hari === null) return false;
+      const cleaned = String(t.sisa_hari).replace(/[^0-9.-]/g, "");
+      return cleaned !== "" && !isNaN(Number(cleaned)) && Number(cleaned) <= 1;
+    });
+  }
+
+
   if (searchQuery) {
     filtered = filtered.filter(t => [t.ticket_id, t.divisi, t.jenis_konten, t.brief, t.pic, t.email].some(v => String(v || "").toLowerCase().includes(searchQuery)));
   }
@@ -374,7 +453,10 @@ function renderTickets() {
     return getSisaHariNum(a.sisa_hari) - getSisaHariNum(b.sisa_hari);
   });
 
-  ((activeFilter === "COMPLETED" || activeFilter === "CANCELED") ? sortedTickets.reverse() : sortedTickets).forEach(t => {
+const finalOrdered = (activeFilter === "COMPLETED" || activeFilter === "CANCELED") ? sortedTickets.reverse() : sortedTickets;
+const ticketsToShow = finalOrdered.slice(0, visibleLimit);
+
+ticketsToShow.forEach(t => {
     const card = document.createElement("div");
     card.className = "bg-zinc-900/70 border border-zinc-800/90 hover:border-indigo-500/50 rounded-2xl p-5 flex flex-col justify-between transition";
     const top = document.createElement("div");
@@ -459,20 +541,44 @@ function renderTickets() {
     picRow.appendChild(dlInfo);
 
     const linkRow = document.createElement("div");
-    linkRow.className = "grid grid-cols-2 gap-2";
-    const makeBtn = (url, ok, no) => {
-      const el = document.createElement(url && url !== "-" ? "a" : "span");
-      if (url && url !== "-") {
-        el.href = url; el.target = "_blank";
-        el.className = "text-center text-[11px] font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 py-1.5 rounded-lg transition";
-        el.innerText = ok;
-      } else {
-        el.className = "text-center text-[11px] text-zinc-600 py-1.5 bg-zinc-950/40 rounded-lg";
-        el.innerText = no;
-      }
-      return el;
+    linkRow.className = "flex flex-wrap gap-2";
+
+    // Fungsi mengekstrak semua link https:// dari teks (aman meski dipisah enter, spasi, atau koma)
+    const extractUrls = (rawText) => {
+      if (!rawText || rawText === "-") return [];
+      const matches = String(rawText).match(/https?:\/\/[^\s,]+/g);
+      return matches ? matches : [];
     };
-    linkRow.append(makeBtn(t.link_asset, "Asset Foto ↗", "No Asset"), makeBtn(t.referensi, "Referensi ↗", "No Ref"));
+
+    const renderLinkButtons = (rawText, singleLabel, multiPrefix, emptyLabel) => {
+      const urls = extractUrls(rawText);
+      if (urls.length === 0) {
+        const span = document.createElement("span");
+        span.className = "flex-1 text-center text-[11px] text-zinc-600 py-1.5 bg-zinc-950/40 rounded-lg";
+        span.innerText = emptyLabel;
+        linkRow.appendChild(span);
+      } else if (urls.length === 1) {
+        const a = document.createElement("a");
+        a.href = urls[0];
+        a.target = "_blank";
+        a.className = "flex-1 text-center text-[11px] font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 py-1.5 px-2 rounded-lg transition truncate";
+        a.innerText = singleLabel;
+        linkRow.appendChild(a);
+      } else {
+        // Jika ada 2 link atau lebih, pecah otomatis jadi tombol Asset 1, Asset 2, dst.
+        urls.forEach((u, idx) => {
+          const a = document.createElement("a");
+          a.href = u;
+          a.target = "_blank";
+          a.className = "flex-1 min-w-[75px] text-center text-[11px] font-medium bg-zinc-800 hover:bg-indigo-600 text-zinc-200 hover:text-white py-1.5 px-2 rounded-lg transition truncate";
+          a.innerText = `${multiPrefix} ${idx + 1} ↗`;
+          linkRow.appendChild(a);
+        });
+      }
+    };
+
+    renderLinkButtons(t.link_asset, "Asset Foto ↗", "Asset", "No Asset");
+    renderLinkButtons(t.referensi, "Referensi ↗", "Ref", "No Ref");
 
     bottom.append(picRow, linkRow);
 
@@ -513,7 +619,25 @@ function renderTickets() {
     grid.appendChild(card);
 
   });
-  renderInsights();
+    if (finalOrdered.length > visibleLimit) {
+    const loadMoreWrap = document.createElement("div");
+    loadMoreWrap.className = "col-span-full flex justify-center pt-4 pb-8";
+    const loadMoreBtn = document.createElement("button");
+    loadMoreBtn.className = "bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 px-6 py-2.5 rounded-xl text-xs font-semibold transition shadow-lg";
+    const remaining = finalOrdered.length - visibleLimit;
+    loadMoreBtn.innerText = `Muat 30 Tiket Berikutnya (Sisa ${remaining} tiket)`;
+    loadMoreBtn.onclick = () => {
+      visibleLimit += 30;
+      renderTickets();
+    };
+    loadMoreWrap.appendChild(loadMoreBtn);
+    grid.appendChild(loadMoreWrap);
+  }
+
+  const drawer = document.getElementById("insights-drawer");
+  if (drawer && !drawer.classList.contains("translate-x-full")) {
+    renderInsights();
+  }
 }
 
 async function updateTicket(ticketId, btn) {
@@ -1131,6 +1255,580 @@ fav.rel = "icon";
 fav.href = "logo2.png?v=" + Date.now();
 document.head.appendChild(fav);
 
+
+let chatMessages = [];
+let chatSyncInterval = null;
+
+function toggleChat() {
+  const drawer = document.getElementById("chat-drawer");
+  if (!drawer) return;
+  const isClosed = drawer.classList.contains("-translate-x-full");
+  if (isClosed) {
+    drawer.classList.remove("-translate-x-full");
+    fetchChatMessages();
+    if (!chatSyncInterval) {
+      chatSyncInterval = setInterval(fetchChatMessages, 6000); // Auto-cek pesan baru tiap 6 detik saat drawer terbuka
+    }
+  } else {
+    drawer.classList.add("-translate-x-full");
+    if (chatSyncInterval) {
+      clearInterval(chatSyncInterval);
+      chatSyncInterval = null;
+    }
+  }
+}
+
+async function fetchChatMessages() {
+  const drawer = document.getElementById("chat-drawer");
+  if (!drawer || drawer.classList.contains("-translate-x-full")) return;
+  try {
+    const res = await fetch(SCRIPT_URL + "?type=chat");
+    const data = await res.json();
+    // Pastikan balasan benar-benar data chat (memiliki kolom pesan)
+    if (Array.isArray(data) && (data.length === 0 || data[0].pesan !== undefined)) {
+      if (JSON.stringify(data) !== JSON.stringify(chatMessages)) {
+        chatMessages = data;
+        renderChatMessages();
+      }
+    }
+  } catch (e) {}
+}
+
+function renderChatMessages() {
+  const box = document.getElementById("chat-messages");
+  if (!box) return;
+  const wasAtBottom = box.scrollHeight - box.scrollTop <= box.clientHeight + 60;
+  box.innerHTML = "";
+
+  if (chatMessages.length === 0) {
+    box.innerHTML = '<div class="text-center text-zinc-500 py-10">Belum ada pesan. Mulai obrolan tim sekarang!</div>';
+    return;
+  }
+
+  const myName = currentUser ? currentUser.nama : "";
+
+  chatMessages.forEach(m => {
+    const isMe = m.nama === myName;
+    const row = document.createElement("div");
+    row.className = isMe ? "flex items-end justify-end gap-2" : "flex items-end justify-start gap-2";
+
+    // Avatar Bulat Mini (Foto atau Huruf Inisial)
+    const avatarWrap = document.createElement("div");
+    avatarWrap.className = "w-7 h-7 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center overflow-hidden text-[11px] font-bold text-zinc-200 shrink-0";
+    if (m.avatar && String(m.avatar).startsWith("data:image")) {
+      const img = document.createElement("img");
+      img.src = m.avatar;
+      img.className = "w-full h-full object-cover";
+      avatarWrap.appendChild(img);
+    } else {
+      avatarWrap.innerText = (m.nama || "U").charAt(0).toUpperCase();
+    }
+
+    const contentCol = document.createElement("div");
+    contentCol.className = isMe ? "flex flex-col items-end max-w-[80%]" : "flex flex-col items-start max-w-[80%]";
+
+    const timeStr = m.timestamp ? new Date(m.timestamp).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : "";
+    const roleColor = m.role === "ADMIN" ? "text-amber-400" : m.role === "DESIGNER" ? "text-indigo-400" : "text-emerald-400";
+
+    const meta = document.createElement("div");
+    meta.className = "text-[10px] text-zinc-400 mb-1 flex items-center gap-1.5 px-1";
+    meta.innerHTML = `<span class="font-semibold text-zinc-300">${m.nama}</span><span class="${roleColor} font-bold">${m.role}</span><span>• ${timeStr}</span>`;
+
+    const bubble = document.createElement("div");
+    bubble.className = isMe
+      ? "bg-indigo-600 text-white px-3.5 py-2 rounded-2xl rounded-br-sm leading-relaxed break-words"
+      : "bg-zinc-900 border border-zinc-800 text-zinc-200 px-3.5 py-2 rounded-2xl rounded-bl-sm leading-relaxed break-words";
+    bubble.innerText = m.pesan;
+
+    contentCol.append(meta, bubble);
+    if (isMe) {
+      row.append(contentCol, avatarWrap);
+    } else {
+      row.append(avatarWrap, contentCol);
+    }
+    box.appendChild(row);
+  });
+
+  if (wasAtBottom) box.scrollTop = box.scrollHeight;
+}
+
+const chatFormEl = document.getElementById("chat-form");
+if (chatFormEl) {
+  chatFormEl.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = document.getElementById("chat-input");
+    const pesan = input.value.trim();
+    if (!pesan || !currentUser) return;
+
+    const myAvatar = currentUser.avatar || "";
+    input.value = "";
+
+    chatMessages.push({
+      timestamp: new Date().toISOString(),
+      nama: currentUser.nama,
+      role: currentUser.role,
+      pesan: pesan,
+      avatar: myAvatar
+    });
+    renderChatMessages();
+    const box = document.getElementById("chat-messages");
+    if (box) box.scrollTop = box.scrollHeight;
+
+    try {
+      await fetch(SCRIPT_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "chat",
+          nama: currentUser.nama,
+          role: currentUser.role,
+          pesan: pesan,
+          avatar: myAvatar
+        })
+      });
+    } catch (err) {
+      showToast("Gagal mengirim pesan.", "error");
+    }
+  });
+}
+
+function toggleNotifDropdown() {
+  const menu = document.getElementById("notif-dropdown-menu");
+  if (!menu) return;
+  const willOpen = menu.classList.contains("hidden");
+  // Tutup dropdown PIC jika sedang terbuka agar tidak bertumpuk
+  document.getElementById("pic-dropdown-menu")?.classList.add("hidden");
+  if (willOpen) {
+    renderNotifications();
+    menu.classList.remove("hidden");
+  } else {
+    menu.classList.add("hidden");
+  }
+}
+
+function renderNotifications() {
+  const badge = document.getElementById("notif-badge");
+  const headerCount = document.getElementById("notif-header-count");
+  const listEl = document.getElementById("notif-list");
+  if (!listEl) return;
+
+  const active = allTickets.filter(t => !isTicketInactive(t.progress));
+  const dueTickets = active
+    .filter(t => {
+      if (t.sisa_hari === "" || t.sisa_hari === undefined || t.sisa_hari === null) return false;
+      const cleaned = String(t.sisa_hari).replace(/[^0-9.-]/g, "");
+      if (cleaned === "" || isNaN(Number(cleaned))) return false;
+      return Number(cleaned) <= 0; // Mencapai batas deadline (0 hari) atau lewat (< 0 hari)
+    })
+    .sort((a, b) => Number(String(a.sisa_hari).replace(/[^0-9.-]/g, "")) - Number(String(b.sisa_hari).replace(/[^0-9.-]/g, "")));
+
+  if (badge) {
+    badge.innerText = dueTickets.length;
+    badge.classList.toggle("hidden", dueTickets.length === 0);
+  }
+  if (headerCount) headerCount.innerText = dueTickets.length + " tiket";
+
+  listEl.innerHTML = "";
+  if (dueTickets.length === 0) {
+    listEl.innerHTML = '<div class="p-6 text-center text-zinc-500">Aman! Tidak ada tiket yang jatuh tempo hari ini.</div>';
+    return;
+  }
+
+  dueTickets.forEach(t => {
+    const sisaNum = Number(String(t.sisa_hari).replace(/[^0-9.-]/g, ""));
+    const statusLabel = sisaNum === 0 ? "Hari Ini (0 Hari)" : `Lewat ${Math.abs(sisaNum)} Hari`;
+
+    const item = document.createElement("div");
+    item.className = "p-3.5 hover:bg-zinc-800/70 cursor-pointer transition space-y-1.5";
+    item.onclick = () => {
+      document.getElementById("notif-dropdown-menu").classList.add("hidden");
+      openBriefModal(t.ticket_id);
+    };
+
+    item.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-mono font-bold text-indigo-400">${t.ticket_id}</span>
+        <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-500/15 text-rose-400 border border-rose-500/30">${statusLabel}</span>
+      </div>
+      <div class="text-zinc-200 font-semibold truncate">${t.divisi || "-"} • <span class="font-normal text-zinc-300">${t.jenis_konten || "-"}</span></div>
+      <div class="text-[11px] text-zinc-400 flex items-center justify-between">
+        <span>PIC: <strong class="text-zinc-200">${t.pic || "Belum Di-assign"}</strong></span>
+        <span class="text-zinc-500">Klik detail ↗</span>
+      </div>
+    `;
+    listEl.appendChild(item);
+  });
+}
+
+// Tutup dropdown notifikasi otomatis jika klik di luar area lonceng
+document.addEventListener("click", (e) => {
+  const menu = document.getElementById("notif-dropdown-menu");
+  const btn = document.getElementById("notif-btn");
+  if (menu && !menu.classList.contains("hidden") && !menu.contains(e.target) && !btn.contains(e.target)) {
+    menu.classList.add("hidden");
+  }
+});
+
+
+// Tutup sidebar Insights & Chat otomatis saat klik di luar area panel
+document.addEventListener("click", (e) => {
+  // 1. Cek Sidebar Kanan (Insights)
+  const insightsDrawer = document.getElementById("insights-drawer");
+  const insightsBtn = document.getElementById("insights-tab-btn");
+  if (insightsDrawer && !insightsDrawer.classList.contains("translate-x-full")) {
+    if (!insightsDrawer.contains(e.target) && (!insightsBtn || !insightsBtn.contains(e.target))) {
+      insightsDrawer.classList.add("translate-x-full");
+    }
+  }
+
+  // 2. Cek Sidebar Kiri (Global Chat)
+  const chatDrawer = document.getElementById("chat-drawer");
+  const chatBtn = document.getElementById("chat-tab-btn");
+  if (chatDrawer && !chatDrawer.classList.contains("-translate-x-full")) {
+    if (!chatDrawer.contains(e.target) && (!chatBtn || !chatBtn.contains(e.target))) {
+      toggleChat();
+    }
+  }
+});
+
+
+let todayPrayerTimes = null;
+let lastTriggeredPrayer = "";
+let isAdzanMuted = localStorage.getItem("designhub_adzan_muted") === "true";
+
+function updateAdzanMuteUI() {
+  const btn = document.getElementById("adzan-mute-btn");
+  if (btn) btn.innerText = isAdzanMuted ? "🔇" : "🔊";
+}
+
+function toggleAdzanMute() {
+  isAdzanMuted = !isAdzanMuted;
+  localStorage.setItem("designhub_adzan_muted", isAdzanMuted);
+  updateAdzanMuteUI();
+  if (isAdzanMuted) {
+    stopAdzanAudio();
+    showToast("Suara adzan otomatis dimatikan.");
+  } else {
+    // Pancing izin audio browser saat user klik tombol unmute
+    const audio = document.getElementById("adzan-audio");
+    if (audio) {
+      audio.play().then(() => { audio.pause(); audio.currentTime = 0; }).catch(() => {});
+    }
+    showToast("Suara adzan otomatis aktif!");
+  }
+}
+
+function stopAdzanAudio() {
+  const audio = document.getElementById("adzan-audio");
+  if (audio) {
+    audio.pause();
+    audio.currentTime = 0;
+  }
+}
+
+function closePrayerModal() {
+  stopAdzanAudio();
+  document.getElementById("prayer-modal")?.classList.add("hidden");
+}
+
+// Ambil jadwal salat harian Kemenag RI (ID 1108 = Kota Tangerang / 1301 = DKI Jakarta)
+async function initPrayerSchedule() {
+  updateAdzanMuteUI();
+  try {
+    const now = new Date();
+    const d = String(now.getDate()).padStart(2, "0");
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const y = now.getFullYear();
+    const host = ["https://", "api.", "aladhan.", "com"].join("");
+    const res = await fetch(host + "/v1/timingsByCity/" + d + "-" + m + "-" + y + "?city=Tangerang&country=Indonesia&method=20");
+    const json = await res.json();
+    if (json && json.data && json.data.timings) {
+      const t = json.data.timings;
+      todayPrayerTimes = {
+        subuh: t.Fajr.slice(0, 5),
+        dzuhur: t.Dhuhr.slice(0, 5),
+        ashar: t.Asr.slice(0, 5),
+        maghrib: t.Maghrib.slice(0, 5),
+        isya: t.Isha.slice(0, 5)
+      };
+      checkPrayerTime();
+      setInterval(checkPrayerTime, 15000);
+    }
+  } catch (e) {
+    console.warn("Gagal memuat jadwal salat:", e);
+  }
+}
+
+function checkPrayerTime() {
+  if (!todayPrayerTimes) return;
+  const now = new Date();
+  const currentHHMM = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+  const todayKey = now.toDateString();
+
+  const list = [
+    { name: "Subuh", time: todayPrayerTimes.subuh },
+    { name: "Dzuhur", time: todayPrayerTimes.dzuhur },
+    { name: "Ashar", time: todayPrayerTimes.ashar },
+    { name: "Maghrib", time: todayPrayerTimes.maghrib },
+    { name: "Isya", time: todayPrayerTimes.isya }
+  ];
+
+  // Tampilkan jadwal salat terdekat berikutnya di widget navbar
+  let nextPrayer = list.find(p => p.time > currentHHMM) || list[0];
+  const nameEl = document.getElementById("next-prayer-name");
+  const timeEl = document.getElementById("next-prayer-time");
+  if (nameEl) nameEl.innerText = nextPrayer.name;
+  if (timeEl) timeEl.innerText = nextPrayer.time;
+
+  // Cek apakah menit saat ini tepat masuk waktu salat
+  const matched = list.find(p => p.time === currentHHMM);
+  if (matched && lastTriggeredPrayer !== `${todayKey}-${matched.name}`) {
+    lastTriggeredPrayer = `${todayKey}-${matched.name}`;
+    triggerAdzanAlert(matched.name);
+  }
+}
+
+function triggerAdzanAlert(prayerName) {
+  const modal = document.getElementById("prayer-modal");
+  const title = document.getElementById("prayer-modal-title");
+  if (title) title.innerText = "Waktunya Salat " + prayerName;
+  if (modal) modal.classList.remove("hidden");
+
+  if (!isAdzanMuted) {
+    const audio = document.getElementById("adzan-audio");
+    if (audio) {
+      audio.currentTime = 0;
+      audio.play().catch(() => {
+        showToast("Waktunya Salat " + prayerName + "! (Klik layar untuk suara)", "success");
+      });
+    }
+  }
+}
+
+// Buka kunci izin audio otomatis pada klik pertama user di halaman
+document.addEventListener("click", function unlockAudioOnce() {
+  const audio = document.getElementById("adzan-audio");
+  if (audio && !isAdzanMuted) {
+    audio.play().then(() => { audio.pause(); audio.currentTime = 0; }).catch(() => {});
+  }
+  document.removeEventListener("click", unlockAudioOnce);
+});
+
+const adzanEl = document.getElementById("adzan-audio");
+if (adzanEl) {
+  adzanEl.src = "https://media.blubrry.com/muslim_central_quran/https://qurancentral.com";
+}
+
+
+initPrayerSchedule();
+
+let currentAnnId = null;
+
+function openBroadcastModal() {
+  document.getElementById("broadcast-form-modal")?.classList.remove("hidden");
+}
+
+function closeBroadcastModal() {
+  document.getElementById("broadcast-form-modal")?.classList.add("hidden");
+}
+
+function dismissAnnouncement() {
+  if (currentAnnId) {
+    localStorage.setItem("designhub_seen_ann", currentAnnId);
+  }
+  document.getElementById("announcement-popup")?.classList.add("hidden");
+}
+
+async function checkAnnouncements() {
+  if (!currentUser) return;
+  try {
+    const res = await fetch(SCRIPT_URL + "?type=announcement");
+    const data = await res.json();
+    if (!data || !data.id) return;
+
+    const seenId = localStorage.getItem("designhub_seen_ann");
+    if (seenId === data.id) return; // Sudah pernah dibaca user ini
+
+    currentAnnId = data.id;
+    document.getElementById("ann-title").innerText = data.judul;
+    document.getElementById("ann-body").innerText = data.pesan;
+    document.getElementById("ann-date").innerText = data.timestamp ? formatCleanDate(data.timestamp) : "Baru saja";
+
+    const imgEl = document.getElementById("ann-img");
+    if (data.gambar && data.gambar.trim() !== "") {
+      imgEl.src = data.gambar.trim();
+      imgEl.classList.remove("hidden");
+    } else {
+      imgEl.classList.add("hidden");
+    }
+
+    document.getElementById("announcement-popup")?.classList.remove("hidden");
+  } catch (e) {}
+}
+
+const bcFormEl = document.getElementById("broadcast-form");
+if (bcFormEl) {
+  bcFormEl.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("bc-submit-btn");
+    btn.disabled = true; btn.innerText = "Mengirim Broadcast...";
+
+    const judul = document.getElementById("bc-title").value.trim();
+    const pesan = document.getElementById("bc-message").value.trim();
+    const gambar = document.getElementById("bc-image").value.trim();
+
+    try {
+      await fetch(SCRIPT_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "announcement", judul, pesan, gambar })
+      });
+      bcFormEl.reset();
+      closeBroadcastModal();
+      showToast("Broadcast berhasil dikirim ke seluruh user!");
+      setTimeout(checkAnnouncements, 1500);
+    } catch (err) {
+      showToast("Gagal mengirim broadcast.", "error");
+    } finally {
+      btn.disabled = false; btn.innerText = "Kirim Pop-up ke Semua User";
+    }
+  });
+}
+
+// Cek pengumuman baru saat halaman dibuka & setiap 30 detik
+setTimeout(checkAnnouncements, 2000);
+setInterval(checkAnnouncements, 30000);
+
+
+function openThemeModal() {
+  document.getElementById("theme-modal")?.classList.remove("hidden");
+}
+
+function closeThemeModal() {
+  document.getElementById("theme-modal")?.classList.add("hidden");
+}
+
+function applySavedTheme() {
+  const savedImg = localStorage.getItem("designhub_custom_bg");
+  const savedDim = localStorage.getItem("designhub_custom_dim") || "78";
+  const slider = document.getElementById("bg-dim-slider");
+  const label = document.getElementById("bg-dim-label");
+  if (slider) slider.value = savedDim;
+  if (label) label.innerText = savedDim + "%";
+
+  if (savedImg) {
+    const opacity = (Number(savedDim) / 100).toFixed(2);
+    document.body.style.backgroundImage = `linear-gradient(rgba(9, 9, 11, ${opacity}), rgba(9, 9, 11, ${opacity})), url("${savedImg}")`;
+    document.body.style.backgroundSize = "cover";
+    document.body.style.backgroundPosition = "center";
+    document.body.style.backgroundAttachment = "fixed";
+  } else {
+    document.body.style.backgroundImage = "";
+  }
+}
+
+function updateBgDim(val) {
+  localStorage.setItem("designhub_custom_dim", val);
+  applySavedTheme();
+}
+
+function handleBgUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      const maxW = 1920;
+      const scale = img.width > maxW ? maxW / img.width : 1;
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+      const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.8);
+      try {
+        localStorage.setItem("designhub_custom_bg", compressedDataUrl);
+        applySavedTheme();
+        showToast("Wallpaper pribadi berhasil diterapkan!");
+      } catch (err) {
+        showToast("Ukuran foto terlalu besar, pilih foto lain.", "error");
+      }
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function resetCustomBg() {
+  localStorage.removeItem("designhub_custom_bg");
+  localStorage.removeItem("designhub_custom_dim");
+  const fileInp = document.getElementById("bg-file-input");
+  if (fileInp) fileInp.value = "";
+  applySavedTheme();
+  showToast("Tema dikembalikan ke hitam default.");
+}
+
+applySavedTheme();
+
+
+function toggleProfileMenu() {
+  document.getElementById("profile-dropdown")?.classList.toggle("hidden");
+}
+
+function handleAvatarUpload(event) {
+  const file = event.target.files[0];
+  if (!file || !currentUser) return;
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = async () => {
+      // Kompres jadi kotak kecil 120x120px agar ringan masuk ke sel Google Sheets
+      const canvas = document.createElement("canvas");
+      canvas.width = 120;
+      canvas.height = 120;
+      const ctx = canvas.getContext("2d");
+      const size = Math.min(img.width, img.height);
+      const sx = (img.width - size) / 2;
+      const sy = (img.height - size) / 2;
+      ctx.drawImage(img, sx, sy, size, size, 0, 0, 120, 120);
+
+      const avatarBase64 = canvas.toDataURL("image/jpeg", 0.75);
+      currentUser.avatar = avatarBase64;
+
+      if (localStorage.getItem("designhub_user")) {
+        localStorage.setItem("designhub_user", JSON.stringify(currentUser));
+      } else {
+        sessionStorage.setItem("designhub_user", JSON.stringify(currentUser));
+      }
+      applyRolePermissions();
+      showToast("Menyimpan foto profil...");
+
+      try {
+        await fetch(SCRIPT_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "update_avatar",
+            username: currentUser.username,
+            avatar: avatarBase64
+          })
+        });
+        showToast("Foto profil berhasil diperbarui!");
+      } catch (err) {
+        showToast("Gagal menyimpan foto profil ke server.", "error");
+      }
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
 
 
 
