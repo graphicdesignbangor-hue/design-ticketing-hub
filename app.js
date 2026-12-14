@@ -77,7 +77,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 function isTicketInactive(progress) {
   const s = (progress || "").toLowerCase().trim();
-  return ["selesai", "done", "canceled", "cancelled"].includes(s);
+  return s === "selesai" || s === "done" || s.includes("cancel");
 }
 
 function getUrgencyBadgeClass(urg) {
@@ -193,6 +193,22 @@ function selectUnassigned() {
   renderTickets();
 }
 
+function selectCompleted() {
+  activeFilter = activeFilter === "COMPLETED" ? "Semua" : "COMPLETED";
+  document.getElementById("pic-dropdown-menu").classList.add("hidden");
+  renderFilters();
+  renderTickets();
+}
+
+function selectCanceled() {
+  activeFilter = activeFilter === "CANCELED" ? "Semua" : "CANCELED";
+  document.getElementById("pic-dropdown-menu").classList.add("hidden");
+  renderFilters();
+  renderTickets();
+}
+
+
+
 document.addEventListener("click", (e) => {
   const m = document.getElementById("pic-dropdown-menu");
   const b = document.getElementById("pic-dropdown-btn");
@@ -258,19 +274,43 @@ function renderFilters() {
   m.innerHTML = "";
 
   const act = allTickets.filter(t => !isTicketInactive(t.progress));
+  const completedList = allTickets.filter(t => ["selesai", "done"].includes((t.progress || "").toLowerCase().trim()));
+  const canceledList = allTickets.filter(t => (t.progress || "").toLowerCase().trim().includes("cancel"));
   const unassignedList = act.filter(t => !t.pic || t.pic.trim() === "" || t.pic.trim() === "-");
+
   if (uCount) uCount.innerText = unassignedList.length;
+  const cCount = document.getElementById("completed-count");
+  if (cCount) cCount.innerText = completedList.length;
+  const xCount = document.getElementById("canceled-count");
+  if (xCount) xCount.innerText = canceledList.length;
 
   const isUnassignedMode = activeFilter === "UNASSIGNED";
+  const isCompletedMode = activeFilter === "COMPLETED";
+  const isCanceledMode = activeFilter === "CANCELED";
+
   if (uBtn) {
     uBtn.className = isUnassignedMode
       ? "bg-indigo-600 border border-indigo-500 text-white px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-2 transition"
       : "bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-2 transition";
   }
 
+  const cBtn = document.getElementById("completed-btn");
+  if (cBtn) {
+    cBtn.className = isCompletedMode
+      ? "bg-emerald-600 border border-emerald-500 text-white px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-2 transition"
+      : "bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-2 transition";
+  }
+
+  const xBtn = document.getElementById("canceled-btn");
+  if (xBtn) {
+    xBtn.className = isCanceledMode
+      ? "bg-rose-600 border border-rose-500 text-white px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-2 transition"
+      : "bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-2 transition";
+  }
+
   const assignedList = act.filter(t => t.pic && t.pic.trim() !== "" && t.pic.trim() !== "-");
   if (l) {
-    l.innerText = isUnassignedMode
+    l.innerText = (isUnassignedMode || isCompletedMode || isCanceledMode)
       ? "Filter per PIC"
       : activeFilter === "Semua"
         ? "Semua PIC (" + assignedList.length + ")"
@@ -298,13 +338,19 @@ function renderTickets() {
   grid.innerHTML = "";
   const activeTickets = allTickets.filter(t => !isTicketInactive(t.progress));
   let filtered = activeTickets;
-  if (activeFilter === "UNASSIGNED") {
+
+  if (activeFilter === "COMPLETED") {
+    filtered = allTickets.filter(t => ["selesai", "done"].includes((t.progress || "").toLowerCase().trim()));
+  } else if (activeFilter === "CANCELED") {
+    filtered = allTickets.filter(t => (t.progress || "").toLowerCase().trim().includes("cancel"));
+  } else if (activeFilter === "UNASSIGNED") {
     filtered = activeTickets.filter(t => !t.pic || t.pic.trim() === "" || t.pic.trim() === "-");
   } else if (activeFilter === "Semua") {
     filtered = activeTickets.filter(t => t.pic && t.pic.trim() !== "" && t.pic.trim() !== "-");
   } else {
     filtered = activeTickets.filter(t => (t.pic || "").toLowerCase() === activeFilter.toLowerCase());
   }
+
   if (searchQuery) {
     filtered = filtered.filter(t => [t.ticket_id, t.divisi, t.jenis_konten, t.brief, t.pic, t.email].some(v => String(v || "").toLowerCase().includes(searchQuery)));
   }
@@ -316,7 +362,27 @@ function renderTickets() {
     grid.appendChild(empty); return;
   }
 
-  filtered.slice().reverse().forEach(t => {
+  const getUrgencyRank = (urg) => {
+    const u = (urg || "").toLowerCase().trim();
+    if (u.includes("high") || u.includes("urgent")) return 1;
+    if (u.includes("medium") || u.includes("sedang")) return 2;
+    if (u.includes("low") || u.includes("rendah")) return 3;
+    return 4;
+  };
+
+  const getSisaHariNum = (sisa) => {
+    if (sisa === "" || sisa === undefined || sisa === null || isNaN(Number(sisa))) return 999999;
+    return Number(sisa);
+  };
+
+    const sortedTickets = filtered.slice().sort((a, b) => {
+    if (activeFilter === "COMPLETED" || activeFilter === "CANCELED") return 0;
+    const rankDiff = getUrgencyRank(a.urgency) - getUrgencyRank(b.urgency);
+    if (rankDiff !== 0) return rankDiff;
+    return getSisaHariNum(a.sisa_hari) - getSisaHariNum(b.sisa_hari);
+  });
+
+  ((activeFilter === "COMPLETED" || activeFilter === "CANCELED") ? sortedTickets.reverse() : sortedTickets).forEach(t => {
     const card = document.createElement("div");
     card.className = "bg-zinc-900/70 border border-zinc-800/90 hover:border-indigo-500/50 rounded-2xl p-5 flex flex-col justify-between transition";
     const top = document.createElement("div");
@@ -331,10 +397,17 @@ function renderTickets() {
     urgBadge.className = "text-[11px] font-medium px-2 py-0.5 rounded-md " + getUrgencyBadgeClass(t.urgency);
     urgBadge.innerText = t.urgency || "Normal";
     rightBadges.appendChild(urgBadge);
-    if (t.sisa_hari !== "" && t.sisa_hari !== undefined) {
+    if (t.sisa_hari !== "" && t.sisa_hari !== undefined && !isNaN(Number(t.sisa_hari))) {
+      const sisaNum = Number(t.sisa_hari);
       const sisaBadge = document.createElement("span");
-      sisaBadge.className = Number(t.sisa_hari) <= 1 ? "text-[11px] font-medium px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30" : "text-[11px] font-medium px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300";
-      sisaBadge.innerText = t.sisa_hari + " Hari";
+      let sisaColor = "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"; // > 3 hari (Hijau)
+      if (sisaNum <= 1) {
+        sisaColor = "bg-rose-500/15 text-rose-400 border border-rose-500/30"; // <= 1 hari / minus (Merah)
+      } else if (sisaNum <= 3) {
+        sisaColor = "bg-orange-500/15 text-orange-400 border border-orange-500/30"; // 2 - 3 hari (Oranye)
+      }
+      sisaBadge.className = "text-[11px] font-medium px-2 py-0.5 rounded-md " + sisaColor;
+      sisaBadge.innerText = sisaNum + " Hari";
       rightBadges.appendChild(sisaBadge);
     }
     header.append(idBadge, rightBadges);
@@ -978,6 +1051,15 @@ function downloadReportCSV() {
   link.remove();
   showToast("Data detail CSV berhasil diunduh!");
 }
+
+
+const fav = document.querySelector("link[rel*='icon']") || document.createElement("link");
+fav.type = "image/png";
+fav.rel = "icon";
+fav.href = "logo2.png?v=" + Date.now();
+document.head.appendChild(fav);
+
+
 
 
 init();

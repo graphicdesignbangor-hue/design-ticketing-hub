@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>DesignOps - Ticketing & Brief Hub</title>
+  <link rel="icon" type="image/png" href="logo2.png?v=2">
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.https://googleapis.com" rel="stylesheet">
   <style>
@@ -24,7 +25,6 @@
     <div class="bg-zinc-900/80 border border-zinc-800 rounded-2xl max-w-sm w-full p-7 shadow-2xl space-y-6">
       <div class="text-center space-y-1.5">
 <img src="logo.png" alt="Logo" class="h-11 w-auto mx-auto mb-3 object-contain">
-        <h1 class="text-xl font-bold text-zinc-100">Login DesignHub</h1>
         <p class="text-xs text-zinc-400">Masuk menggunakan akun divisi atau tim desain</p>
       </div>
       <form id="login-form" class="space-y-4">
@@ -76,6 +76,14 @@
           <button onclick="selectUnassigned()" id="unassigned-btn" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-2 transition">
             <span>Belum Di-assign</span>
             <span id="unassigned-count" class="bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded-full text-[11px]">0</span>
+          </button>
+          <button onclick="selectCompleted()" id="completed-btn" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-2 transition">
+            <span>Selesai</span>
+            <span id="completed-count" class="bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-full text-[11px]">0</span>
+          </button>
+          <button onclick="selectCanceled()" id="canceled-btn" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-2 transition">
+            <span>Canceled</span>
+            <span id="canceled-count" class="bg-rose-500/20 text-rose-300 px-1.5 py-0.5 rounded-full text-[11px]">0</span>
           </button>
           <div class="relative">
             <button onclick="togglePicDropdown()" id="pic-dropdown-btn" class="w-full sm:w-auto bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 px-4 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-3 transition">
