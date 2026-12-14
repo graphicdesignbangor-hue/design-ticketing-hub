@@ -973,13 +973,13 @@ function downloadReportPNG() {
   const c1 = document.getElementById("chart-division");
   const c2 = document.getElementById("chart-pic");
 
-  const scale = 3; // Resolusi 3x HD Retina (3600px) agar teks & grafik super tajam
-  const baseW = 1200;
+  const scale = 3; // Resolusi 3x HD Retina
+  const baseW = 1240;
   const targetW = 540;
   const ratio1 = c1.height / c1.width;
   const ratio2 = c2.height / c2.width;
-  const targetH = Math.round(targetW * Math.max(ratio1, ratio2));
-  const baseH = 190 + targetH;
+  const chartH = Math.round(targetW * Math.max(ratio1, ratio2));
+  const baseH = 310 + chartH;
 
   const exportCanvas = document.createElement("canvas");
   exportCanvas.width = baseW * scale;
@@ -990,31 +990,111 @@ function downloadReportPNG() {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
 
-  // Background gelap
+  // Helper gambar kotak kartu dengan sudut melengkung (rounded rectangle)
+  const drawCard = (x, y, w, h, r) => {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.fillStyle = "#121215";
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "#27272a";
+    ctx.stroke();
+  };
+
+  // 1. Background Utama
   ctx.fillStyle = "#09090b";
   ctx.fillRect(0, 0, baseW, baseH);
 
-  // Header Judul & Ringkasan Teks
-  ctx.fillStyle = "#ffffff";
+  // 2. Header Laporan
+  ctx.fillStyle = "#f4f4f5";
   ctx.font = "bold 24px 'Plus Jakarta Sans', sans-serif";
-  ctx.fillText("Monthly Design Report — " + monthTitle, 40, 50);
+  ctx.fillText("Monthly Design Report", 40, 48);
 
-  ctx.fillStyle = "#a1a1aa";
-  ctx.font = "15px 'Plus Jakarta Sans', sans-serif";
-  const topHighText = document.querySelector("#rep-high-leaderboard span")?.innerText || "-";
-  const summaryLine = `Total Request: ${document.getElementById("rep-total").innerText}  |  Top Divisi: ${document.getElementById("rep-top-div").innerText} (${document.getElementById("rep-top-div-count").innerText})  |  Total High: ${document.getElementById("rep-total-high").innerText}  |  #1 High: ${topHighText}`;
-  ctx.fillText(summaryLine, 40, 82);
+  ctx.fillStyle = "#818cf8";
+  ctx.font = "bold 14px 'Plus Jakarta Sans', sans-serif";
+  ctx.fillText("Periode: " + monthTitle, 40, 72);
 
-  // Judul Sub-Chart
-  ctx.fillStyle = "#e4e4e7";
-  ctx.font = "bold 16px 'Plus Jakarta Sans', sans-serif";
-  ctx.fillText("Proporsi Request per Divisi", 40, 130);
-  ctx.fillText("Distribusi Tiket per PIC Desainer", 620, 130);
+  // 3. Gambar 4 Kotak Kartu KPI (Persis seperti di Web)
+  const cardW = 278;
+  const cardH = 122;
+  const cardY = 95;
+  const gap = 16;
 
-  // Gambar kedua chart sesuai rasio aslinya dalam resolusi HD
-  ctx.drawImage(c1, 40, 150, targetW, Math.round(targetW * ratio1));
-  ctx.drawImage(c2, 620, 150, targetW, Math.round(targetW * ratio2));
+  // Kartu 1: Total Request
+  drawCard(40, cardY, cardW, cardH, 16);
+  ctx.fillStyle = "#a1a1aa"; ctx.font = "12px 'Plus Jakarta Sans', sans-serif";
+  ctx.fillText("Total Request Masuk", 58, cardY + 28);
+  ctx.fillStyle = "#f4f4f5"; ctx.font = "bold 30px 'Plus Jakarta Sans', sans-serif";
+  ctx.fillText(document.getElementById("rep-total").innerText, 58, cardY + 68);
+  ctx.fillStyle = "#818cf8"; ctx.font = "11px 'Plus Jakarta Sans', sans-serif";
+  ctx.fillText(document.getElementById("rep-month-label").innerText, 58, cardY + 96);
 
+  // Kartu 2: Divisi Paling Banyak Request
+  const x2 = 40 + (cardW + gap);
+  drawCard(x2, cardY, cardW, cardH, 16);
+  ctx.fillStyle = "#a1a1aa"; ctx.font = "12px 'Plus Jakarta Sans', sans-serif";
+  ctx.fillText("Divisi Paling Banyak Request", x2 + 18, cardY + 28);
+  ctx.fillStyle = "#f4f4f5"; ctx.font = "bold 22px 'Plus Jakarta Sans', sans-serif";
+  ctx.fillText(document.getElementById("rep-top-div").innerText, x2 + 18, cardY + 66);
+  ctx.fillStyle = "#34d399"; ctx.font = "11px 'Plus Jakarta Sans', sans-serif";
+  ctx.fillText(document.getElementById("rep-top-div-count").innerText, x2 + 18, cardY + 96);
+
+  // Kartu 3: Total Tiket Urgent (High)
+  const x3 = 40 + (cardW + gap) * 2;
+  drawCard(x3, cardY, cardW, cardH, 16);
+  ctx.fillStyle = "#a1a1aa"; ctx.font = "12px 'Plus Jakarta Sans', sans-serif";
+  ctx.fillText("Total Tiket Urgent (High)", x3 + 18, cardY + 28);
+  ctx.fillStyle = "#fb7185"; ctx.font = "bold 30px 'Plus Jakarta Sans', sans-serif";
+  ctx.fillText(document.getElementById("rep-total-high").innerText, x3 + 18, cardY + 68);
+  ctx.fillStyle = "#a1a1aa"; ctx.font = "11px 'Plus Jakarta Sans', sans-serif";
+  ctx.fillText(document.getElementById("rep-high-pct").innerText, x3 + 18, cardY + 96);
+
+  // Kartu 4: Top 3 Divisi Sering High (Leaderboard)
+  const x4 = 40 + (cardW + gap) * 3;
+  drawCard(x4, cardY, cardW, cardH, 16);
+  ctx.fillStyle = "#a1a1aa"; ctx.font = "12px 'Plus Jakarta Sans', sans-serif";
+  ctx.fillText("Top Divisi Sering High", x4 + 18, cardY + 26);
+
+  const lbRows = document.querySelectorAll("#rep-high-leaderboard > div");
+  if (lbRows.length === 0 || lbRows[0].innerText.includes("Tidak ada")) {
+    ctx.fillStyle = "#71717a"; ctx.font = "11px 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText("Tidak ada tiket High bulan ini.", x4 + 18, cardY + 55);
+  } else {
+    lbRows.forEach((row, idx) => {
+      const spans = row.querySelectorAll("span");
+      if (spans.length >= 2) {
+        const divName = spans[0].innerText;
+        const countText = spans[spans.length - 1].innerText;
+        const rowY = cardY + 50 + (idx * 22);
+        ctx.fillStyle = "#e4e4e7"; ctx.font = "600 11px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText(divName, x4 + 18, rowY);
+        ctx.fillStyle = "#fb7185"; ctx.font = "bold 11px 'Plus Jakarta Sans', sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText(countText, x4 + cardW - 18, rowY);
+        ctx.textAlign = "left";
+      }
+    });
+  }
+
+  // 4. Gambar 2 Kotak Bingkai Chart di Bawahnya
+  const chartBoxY = cardY + cardH + 20;
+  const chartBoxW = 570;
+  const chartBoxH = chartH + 65;
+
+  // Kotak Chart Kiri
+  drawCard(40, chartBoxY, chartBoxW, chartBoxH, 16);
+  ctx.fillStyle = "#f4f4f5"; ctx.font = "bold 14px 'Plus Jakarta Sans', sans-serif";
+  ctx.fillText("Proporsi Request per Divisi", 58, chartBoxY + 30);
+  ctx.drawImage(c1, 55, chartBoxY + 45, targetW, Math.round(targetW * ratio1));
+
+  // Kotak Chart Kanan
+  const rightChartX = 40 + chartBoxW + 20;
+  drawCard(rightChartX, chartBoxY, chartBoxW, chartBoxH, 16);
+  ctx.fillStyle = "#f4f4f5"; ctx.font = "bold 14px 'Plus Jakarta Sans', sans-serif";
+  ctx.fillText("Distribusi Tiket per PIC Desainer", rightChartX + 18, chartBoxY + 30);
+  ctx.drawImage(c2, rightChartX + 15, chartBoxY + 45, targetW, Math.round(targetW * ratio2));
+
+  // 5. Simpan & Download File PNG HD
   const link = document.createElement("a");
   link.download = `Monthly-Design-Report-${select.value}-HD.png`;
   link.href = exportCanvas.toDataURL("image/png", 1.0);
