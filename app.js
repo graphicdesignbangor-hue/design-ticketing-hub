@@ -371,15 +371,22 @@ function renderTickets() {
   };
 
   const getSisaHariNum = (sisa) => {
-    if (sisa === "" || sisa === undefined || sisa === null || isNaN(Number(sisa))) return 999999;
-    return Number(sisa);
+    if (sisa === "" || sisa === undefined || sisa === null) return 999999;
+    // Ambil angka murni (termasuk tanda minus) meskipun ada teks "Hari" atau spasi
+    const cleaned = String(sisa).replace(/[^0-9.-]/g, "");
+    if (cleaned === "" || isNaN(Number(cleaned))) return 999999;
+    return Number(cleaned);
   };
 
-    const sortedTickets = filtered.slice().sort((a, b) => {
+  const sortedTickets = filtered.slice().sort((a, b) => {
     if (activeFilter === "COMPLETED" || activeFilter === "CANCELED") return 0;
-    const rankDiff = getUrgencyRank(a.urgency) - getUrgencyRank(b.urgency);
-    if (rankDiff !== 0) return rankDiff;
-    return getSisaHariNum(a.sisa_hari) - getSisaHariNum(b.sisa_hari);
+    
+    // 1. Prioritas Utama: Sisa hari paling sedikit (minus / 0 / 1) di paling atas
+    const sisaDiff = getSisaHariNum(a.sisa_hari) - getSisaHariNum(b.sisa_hari);
+    if (sisaDiff !== 0) return sisaDiff;
+    
+    // 2. Prioritas Kedua: Jika sisa harinya sama, dahulukan High > Medium > Low
+    return getUrgencyRank(a.urgency) - getUrgencyRank(b.urgency);
   });
 
   ((activeFilter === "COMPLETED" || activeFilter === "CANCELED") ? sortedTickets.reverse() : sortedTickets).forEach(t => {
