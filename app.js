@@ -362,17 +362,8 @@ function renderTickets() {
     grid.appendChild(empty); return;
   }
 
-  const getUrgencyRank = (urg) => {
-    const u = (urg || "").toLowerCase().trim();
-    if (u.includes("high") || u.includes("urgent")) return 1;
-    if (u.includes("medium") || u.includes("sedang")) return 2;
-    if (u.includes("low") || u.includes("rendah")) return 3;
-    return 4;
-  };
-
-  const getSisaHariNum = (sisa) => {
+    const getSisaHariNum = (sisa) => {
     if (sisa === "" || sisa === undefined || sisa === null) return 999999;
-    // Ambil angka murni (termasuk tanda minus) meskipun ada teks "Hari" atau spasi
     const cleaned = String(sisa).replace(/[^0-9.-]/g, "");
     if (cleaned === "" || isNaN(Number(cleaned))) return 999999;
     return Number(cleaned);
@@ -380,13 +371,7 @@ function renderTickets() {
 
   const sortedTickets = filtered.slice().sort((a, b) => {
     if (activeFilter === "COMPLETED" || activeFilter === "CANCELED") return 0;
-    
-    // 1. Prioritas Utama: Sisa hari paling sedikit (minus / 0 / 1) di paling atas
-    const sisaDiff = getSisaHariNum(a.sisa_hari) - getSisaHariNum(b.sisa_hari);
-    if (sisaDiff !== 0) return sisaDiff;
-    
-    // 2. Prioritas Kedua: Jika sisa harinya sama, dahulukan High > Medium > Low
-    return getUrgencyRank(a.urgency) - getUrgencyRank(b.urgency);
+    return getSisaHariNum(a.sisa_hari) - getSisaHariNum(b.sisa_hari);
   });
 
   ((activeFilter === "COMPLETED" || activeFilter === "CANCELED") ? sortedTickets.reverse() : sortedTickets).forEach(t => {
