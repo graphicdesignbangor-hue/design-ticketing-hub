@@ -2404,10 +2404,14 @@ let lastCursorSent = 0;
 function getCurrentViewSignature() {
   if (!document.getElementById("view-request")?.classList.contains("hidden")) return "request";
   if (!document.getElementById("view-report")?.classList.contains("hidden")) return "report";
-  let raw = document.getElementById("pic-selected-label")?.innerText?.trim() || "Semua PIC";
-  // Bersihkan awalan "PIC:" dan angka "(12)" di belakang agar Admin & Designer selalu cocok
-  let cleanPic = raw.replace(/^PIC:s*/i, "").replace(/s*(d+)s*$/, "").trim().toUpperCase();
-  return "dashboard|" + cleanPic;
+  const isRadar = document.getElementById("radar-btn")?.classList.contains("ring-2") || document.getElementById("radar-btn")?.classList.contains("border-indigo-500");
+  const isUnassigned = document.getElementById("unassigned-btn")?.classList.contains("ring-2") || document.getElementById("unassigned-btn")?.classList.contains("border-indigo-500");
+  const isCompleted = document.getElementById("completed-btn")?.classList.contains("ring-2") || document.getElementById("completed-btn")?.classList.contains("border-indigo-500");
+  const isCanceled = document.getElementById("canceled-btn")?.classList.contains("ring-2") || document.getElementById("canceled-btn")?.classList.contains("border-indigo-500");
+  let tabMode = isRadar ? "RADAR" : isUnassigned ? "UNASSIGNED" : isCompleted ? "COMPLETED" : isCanceled ? "CANCELED" : "ALL";
+  let raw = (document.getElementById("pic-selected-label")?.innerText || "ALL");
+  let cleanPic = raw.replace(/^PIC:s*/i, "").replace(/s*(d+)s*$/, "").replace(/SEMUA PIC/i, "ALL").trim().toUpperCase();
+  return "dashboard|" + tabMode + "|" + cleanPic;
 }
 
 function getCursorColor(str) {
@@ -2469,7 +2473,7 @@ async function pollLiveCursors() {
     Object.entries(data).forEach(([id, c]) => {
       if (id === mySafeId || !c || !["ADMIN", "DESIGNER"].includes(c.role)) return;
       if (now - (c.updatedAt || 0) > 2500) return;
-      if ((c.sig || "dashboard|Semua PIC") !== mySig) return;
+      if (!c.sig || c.sig !== mySig) return;
 
       activeIds.add(id);
       let el = document.getElementById("cursor-" + id);
