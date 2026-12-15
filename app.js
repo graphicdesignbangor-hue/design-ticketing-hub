@@ -2432,16 +2432,17 @@ const FIREBASE_CURSOR_URL = ["https://", "designhub-cursor-default-rtdb.", "asia
 let lastCursorSent = 0;
 
 function getCurrentViewSignature() {
-  if (!document.getElementById("view-request")?.classList.contains("hidden")) return "v2|request|REQUEST";
-  if (!document.getElementById("view-report")?.classList.contains("hidden")) return "v2|report|REPORT";
+  if (!document.getElementById("view-request")?.classList.contains("hidden")) return "v3|request|REQUEST";
+  if (!document.getElementById("view-report")?.classList.contains("hidden")) return "v3|report|REPORT";
   
-  const rawLabel = document.getElementById("pic-selected-label")?.innerText || "Semua PIC";
-  let cleanPic = rawLabel.replace(/^PIC:s*/i, "").replace(/s*(d+)s*$/, "").trim().toUpperCase();
-  if (!cleanPic || cleanPic === "SEMUA PIC") cleanPic = "SEMUA PIC";
-
-  const activeTab = document.querySelector("#radar-btn.border-indigo-500, #unassigned-btn.border-indigo-500, #completed-btn.border-indigo-500, #canceled-btn.border-indigo-500");
-  const tabId = activeTab ? activeTab.id : "all";
-  return "v2|dashboard|" + tabId + "|" + cleanPic;
+  let picVal = typeof selectedPic !== "undefined" && selectedPic ? String(selectedPic) : "";
+  if (!picVal || picVal === "ALL" || picVal === "Semua PIC") {
+    const lbl = document.getElementById("pic-selected-label")?.innerText || "";
+    const cleaned = lbl.replace(/^PIC:s*/i, "").replace(/s*(d+)s*$/, "").trim();
+    picVal = (!cleaned || /^semua pic$/i.test(cleaned)) ? "SEMUA PIC" : cleaned;
+  }
+  const tabVal = typeof currentTab !== "undefined" && currentTab ? String(currentTab) : (typeof activeFilter !== "undefined" ? String(activeFilter) : "ALL");
+  return "v3|dashboard|" + tabVal.toUpperCase() + "|" + picVal.trim().toUpperCase();
 }
 
 function getCursorColor(str) {
@@ -2517,7 +2518,7 @@ async function pollLiveCursors() {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="${color}" stroke="#09090b" stroke-width="1.5">
             <path d="M5.5 3.21V20.8c0 .45.54.67.85.35l4.86-4.86a.5.5 0 0 1 .35-.15h6.87a.5.5 0 0 0 .35-.85L6.35 2.85a.5.5 0 0 0-.85.35Z"/>
           </svg>
-          <span style="background-color:${color}" class="text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-lg whitespace-nowrap mt-2.5">${c.nama}</span>
+          <span style="background-color:${color}" class="text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-lg whitespace-nowrap mt-2.5">${c.nama} <span style="opacity:0.8;font-weight:500">• ${(c.sig || "").split("|").pop()}</span></span>
         `;
         layer.appendChild(el);
       }
