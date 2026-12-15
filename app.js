@@ -2400,7 +2400,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 
-const FIREBASE_CURSOR_URL = "https://firebasedatabase.app/cursors";
+const FIREBASE_CURSOR_URL = "https://designhub-cursor-default-rtdb.asia-southeast1.firebasedatabase.app/cursors";
 let lastCursorSent = 0;
 
 function getCursorColor(str) {
