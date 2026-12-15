@@ -2537,4 +2537,70 @@ async function pollLiveCursors() {
 }
 
 setInterval(pollLiveCursors, 250);
+
+async function updateMyPresence() {
+  if (!currentUser || typeof FIREBASE_CURSOR_URL === "undefined") return;
+  const safeId = currentUser.username.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const fbOnlineUrl = FIREBASE_CURSOR_URL.replace("/cursors", "/online/" + safeId + ".json");
+  try {
+    await fetch(fbOnlineUrl, {
+      method: "PUT",
+      body: JSON.stringify({
+        nama: currentUser.nama,
+        role: currentUser.role,
+        avatar: currentUser.avatar || "",
+        lastSeen: Date.now()
+      })
+    });
+  } catch (e) {}
+}
+
+window.addEventListener("beforeunload", () => {
+  if (!currentUser || typeof FIREBASE_CURSOR_URL === "undefined") return;
+  const safeId = currentUser.username.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const fbOnlineUrl = FIREBASE_CURSOR_URL.replace("/cursors", "/online/" + safeId + ".json?x-http-method-override=DELETE");
+  navigator.sendBeacon(fbOnlineUrl);
+});
+
+async function pollOnlineUsers() {
+  const dock = document.getElementById("online-users-dock");
+  if (!dock || !currentUser || typeof FIREBASE_CURSOR_URL === "undefined") return;
+
+  try {
+    const fbOnlineListUrl = FIREBASE_CURSOR_URL.replace("/cursors", "/online.json");
+    const res = await fetch(fbOnlineListUrl);
+    const data = await res.json();
+    if (!data) { dock.innerHTML = ""; return; }
+
+    const now = Date.now();
+    const activeUsers = Object.values(data).filter(u => u && (now - (u.lastSeen || 0) < 25000));
+
+    dock.innerHTML = "";
+    activeUsers.forEach(u => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.onclick = () => openAvatarPreview(u.nama, u.role, u.avatar);
+      btn.className = "group relative w-8 h-8 rounded-full bg-zinc-900 border border-zinc-700 hover:border-emerald-400 flex items-center justify-center shadow-lg transition hover:scale-110 cursor-pointer";
+
+      const roleBadgeColor = u.role === "ADMIN" ? "text-amber-400" : u.role === "DESIGNER" ? "text-indigo-400" : "text-emerald-400";
+      const avatarContent = (u.avatar && String(u.avatar).startsWith("data:image"))
+        ? `<img src="${u.avatar}" class="w-full h-full object-cover rounded-full">`
+        : `<span class="text-[11px] font-bold text-zinc-200">${(u.nama || "U").charAt(0).toUpperCase()}</span>`;
+
+      btn.innerHTML = `
+        ${avatarContent}
+        <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-zinc-950"></span>
+        <div class="hidden group-hover:flex flex-col items-start absolute left-10 top-1/2 -translate-y-1/2 bg-zinc-900/95 border border-zinc-700 px-3 py-1.5 rounded-xl shadow-2xl whitespace-nowrap z-50 pointer-events-none">
+          <span class="text-xs font-bold text-zinc-100">${u.nama}</span>
+          <span class="text-[10px] font-bold ${roleBadgeColor}">${u.role} • Online</span>
+        </div>
+      `;
+      dock.appendChild(btn);
+    });
+  } catch (e) {}
+}
+
+setInterval(() => { updateMyPresence(); pollOnlineUsers(); }, 8000);
+setTimeout(() => { updateMyPresence(); pollOnlineUsers(); }, 1500);
+
 init();
