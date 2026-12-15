@@ -58,6 +58,9 @@ function applyRolePermissions() {
   if (bcBtn) bcBtn.classList.toggle("hidden", currentUser.role !== "ADMIN");
   const muBtn = document.getElementById("manage-users-btn");
   if (muBtn) muBtn.classList.toggle("hidden", currentUser.role !== "ADMIN");
+    const frBtn = document.getElementById("force-refresh-btn");
+  if (frBtn) frBtn.classList.toggle("hidden", currentUser.role !== "ADMIN");
+
 }
 
 
@@ -1777,6 +1780,14 @@ async function checkAnnouncements() {
     const seenId = localStorage.getItem("designhub_seen_ann");
     if (seenId === data.id) return; // Sudah pernah dibaca user ini
 
+    if (data.judul === "FORCE_REFRESH") {
+      localStorage.setItem("designhub_seen_ann", data.id);
+      showToast("Admin memperbarui sistem! Memuat ulang halaman...");
+      setTimeout(() => window.location.reload(), 1500);
+      return;
+    }
+
+
     currentAnnId = data.id;
     document.getElementById("ann-title").innerText = data.judul;
     document.getElementById("ann-body").innerText = data.pesan;
@@ -1793,6 +1804,32 @@ imgEl.src = formatBroadcastImgUrl(data.gambar.trim());
     document.getElementById("announcement-popup")?.classList.remove("hidden");
   } catch (e) {}
 }
+
+async function triggerGlobalRefresh() {
+  if (!currentUser || currentUser.role !== "ADMIN") return;
+  if (!confirm("Kirim perintah refresh halaman ke seluruh user yang sedang online?")) return;
+
+  showToast("Mengirim sinyal refresh ke seluruh user...");
+  try {
+    await fetch(SCRIPT_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "announcement",
+        judul: "FORCE_REFRESH",
+        pesan: "Reload",
+        gambar: "",
+        senderNama: currentUser.nama,
+        senderAvatar: ""
+      })
+    });
+    showToast("Sinyal refresh terkirim! Seluruh layar tim akan reload otomatis.");
+  } catch (e) {
+    showToast("Gagal mengirim sinyal refresh.", "error");
+  }
+}
+
 
 function formatBroadcastImgUrl(url) {
   if (!url) return "";
@@ -2284,7 +2321,7 @@ function checkBreakLockout() {
   const h = now.getHours();
   const m = now.getMinutes();
   // Aktif dari pukul 11:50 sampai 11:59 (tepat 12:00 otomatis tertutup)
-  const isBreakTime = (h === 11 && m >= 50 && m <= 59);
+  const isBreakTime = (h === 11 && m >= 57 && m <= 59);
 
   const modal = document.getElementById("break-lock-modal");
   const vid = document.getElementById("break-video");
