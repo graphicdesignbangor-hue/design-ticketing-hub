@@ -1,3 +1,6 @@
+if (window.location.search.includes("v=")) {
+  window.history.replaceState({}, document.title, window.location.pathname);
+}
 if (!localStorage.getItem("designhub_v2_reset")) { localStorage.removeItem("designhub_tickets_cache"); localStorage.setItem("designhub_v2_reset", "true"); }
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxIliMNUAkW63E-Bb1jdCFm4sbjGivcrzgiacr_5Iz8szgR4kxtsqJM-8_qcP4W49BI/exec";
 const DESIGNERS = [
@@ -1804,24 +1807,19 @@ imgEl.src = formatBroadcastImgUrl(data.gambar.trim());
 
 async function triggerGlobalRefresh() {
   if (!currentUser || currentUser.role !== "ADMIN") return;
-  if (!confirm("Kirim perintah refresh halaman ke seluruh user yang sedang online?")) return;
+  if (!confirm("Paksa Hard Refresh layar seluruh user yang sedang online sekarang?")) return;
 
-  showToast("Mengirim sinyal refresh ke seluruh user...");
+  const ts = String(Date.now());
+  localStorage.setItem("designhub_last_force_ts", ts);
+  showToast("Mengirim sinyal Hard Refresh ke seluruh user...");
+
   try {
-    await fetch(SCRIPT_URL, {
-      method: "POST",
-      mode: "no-cors",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({
-        action: "announcement",
-        judul: "FORCE_REFRESH",
-        pesan: "Reload",
-        gambar: "",
-        senderNama: currentUser.nama,
-        senderAvatar: ""
-      })
+    const fbRefreshUrl = FIREBASE_CURSOR_URL.replace("/cursors", "/force_refresh.json");
+    await fetch(fbRefreshUrl, {
+      method: "PUT",
+      body: JSON.stringify({ ts: ts, by: currentUser.nama })
     });
-    showToast("Sinyal refresh terkirim! Seluruh layar tim akan reload otomatis.");
+    showToast("Sinyal terkirim! Seluruh layar tim langsung Hard Refresh dalam < 1 detik.");
   } catch (e) {
     showToast("Gagal mengirim sinyal refresh.", "error");
   }
@@ -2498,5 +2496,35 @@ async function pollLiveCursors() {
 }
 
 setInterval(pollLiveCursors, 250);
+
+
+let isFirstRefreshCheck = true;
+async function checkFirebaseForceRefresh() {
+  if (!currentUser || typeof FIREBASE_CURSOR_URL === "undefined") return;
+  try {
+    const fbRefreshUrl = FIREBASE_CURSOR_URL.replace("/cursors", "/force_refresh.json");
+    const res = await fetch(fbRefreshUrl + "?t=" + Date.now(), { cache: "no-store" });
+    const data = await res.json();
+    if (!data || !data.ts) return;
+
+    const lastSeenTs = localStorage.getItem("designhub_last_force_ts");
+    if (isFirstRefreshCheck) {
+      isFirstRefreshCheck = false;
+      if (!lastSeenTs) {
+        localStorage.setItem("designhub_last_force_ts", data.ts);
+        return;
+      }
+    }
+
+    if (lastSeenTs !== String(data.ts)) {
+      localStorage.setItem("designhub_last_force_ts", String(data.ts));
+      showToast("Admin memperbarui sistem! Melakukan Hard Refresh...");
+      setTimeout(() => {
+        window.location.href = window.location.pathname + "?v=" + Date.now();
+      }, 1000);
+    }
+  } catch (e) {}
+}
+setInterval(checkFirebaseForceRefresh, 3000);
 
 init();
