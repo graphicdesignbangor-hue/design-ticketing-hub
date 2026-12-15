@@ -2416,8 +2416,9 @@ document.addEventListener("mousemove", (e) => {
   if (now - lastCursorSent < 120) return;
   lastCursorSent = now;
 
-  const xPct = ((e.clientX / window.innerWidth) * 100).toFixed(2);
-  const yPct = ((e.clientY / window.innerHeight) * 100).toFixed(2);
+  const docW = document.documentElement.scrollWidth || window.innerWidth;
+  const xPct = ((e.pageX / docW) * 100).toFixed(2);
+  const yPx = Math.round(e.pageY);
   const safeId = currentUser.username.replace(/[^a-zA-Z0-9_-]/g, "_");
 
   fetch(FIREBASE_CURSOR_URL + "/" + safeId + ".json", {
@@ -2426,7 +2427,7 @@ document.addEventListener("mousemove", (e) => {
       nama: currentUser.nama,
       role: currentUser.role,
       x: xPct,
-      y: yPct,
+      y: yPx,
       updatedAt: now
     })
   }).catch(() => {});
@@ -2461,7 +2462,7 @@ async function pollLiveCursors() {
         const color = getCursorColor(c.nama || id);
         el = document.createElement("div");
         el.id = "cursor-" + id;
-        el.className = "fixed transition-all duration-150 ease-out flex items-start gap-1";
+        el.className = "absolute transition-all duration-150 ease-out flex items-start gap-1";
         el.innerHTML = `
           <svg width="16" height="16" viewBox="0 0 24 24" fill="${color}" stroke="#09090b" stroke-width="1.5">
             <path d="M5.5 3.21V20.8c0 .45.54.67.85.35l4.86-4.86a.5.5 0 0 1 .35-.15h6.87a.5.5 0 0 0 .35-.85L6.35 2.85a.5.5 0 0 0-.85.35Z"/>
@@ -2471,7 +2472,7 @@ async function pollLiveCursors() {
         layer.appendChild(el);
       }
       el.style.left = c.x + "vw";
-      el.style.top = c.y + "vh";
+      el.style.top = (String(c.y).includes(".") ? c.y + "vh" : c.y + "px");
     });
 
     Array.from(layer.children).forEach(child => {
