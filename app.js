@@ -1745,10 +1745,7 @@ document.addEventListener("click", function unlockAudioOnce() {
   document.removeEventListener("click", unlockAudioOnce);
 });
 
-const adzanEl = document.getElementById("adzan-audio");
-if (adzanEl) {
-  adzanEl.src = "https://media.blubrry.com/muslim_central_quran/https://qurancentral.com";
-}
+const adzanEl = document.getElementById("adzan-audio"); if (adzanEl) adzanEl.src = "adzan.mp3";
 
 
 initPrayerSchedule();
