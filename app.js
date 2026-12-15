@@ -2382,4 +2382,5 @@ async function checkAppUpdate() {
 
 setInterval(checkAppUpdate, 30000);
 
+applyRolePermissions();
 init();
