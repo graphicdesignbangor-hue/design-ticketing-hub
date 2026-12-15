@@ -2432,8 +2432,8 @@ const FIREBASE_CURSOR_URL = ["https://", "designhub-cursor-default-rtdb.", "asia
 let lastCursorSent = 0;
 
 function getCurrentViewSignature() {
-  if (!document.getElementById("view-request")?.classList.contains("hidden")) return "request|REQUEST";
-  if (!document.getElementById("view-report")?.classList.contains("hidden")) return "report|REPORT";
+  if (!document.getElementById("view-request")?.classList.contains("hidden")) return "v2|request|REQUEST";
+  if (!document.getElementById("view-report")?.classList.contains("hidden")) return "v2|report|REPORT";
   
   const rawLabel = document.getElementById("pic-selected-label")?.innerText || "Semua PIC";
   let cleanPic = rawLabel.replace(/^PIC:s*/i, "").replace(/s*(d+)s*$/, "").trim().toUpperCase();
@@ -2441,7 +2441,7 @@ function getCurrentViewSignature() {
 
   const activeTab = document.querySelector("#radar-btn.border-indigo-500, #unassigned-btn.border-indigo-500, #completed-btn.border-indigo-500, #canceled-btn.border-indigo-500");
   const tabId = activeTab ? activeTab.id : "all";
-  return "dashboard|" + tabId + "|" + cleanPic;
+  return "v2|dashboard|" + tabId + "|" + cleanPic;
 }
 
 function getCursorColor(str) {
