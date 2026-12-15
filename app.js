@@ -2399,4 +2399,88 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+
+const FIREBASE_CURSOR_URL = "https://firebasedatabase.app/cursors";
+let lastCursorSent = 0;
+
+function getCursorColor(str) {
+  const palette = ["#ec4899", "#f59e0b", "#10b981", "#06b6d4", "#8b5cf6", "#f43f5e"];
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
+  return palette[Math.abs(hash) % palette.length];
+}
+
+document.addEventListener("mousemove", (e) => {
+  if (!currentUser || !["ADMIN", "DESIGNER"].includes(currentUser.role)) return;
+  const now = Date.now();
+  if (now - lastCursorSent < 120) return;
+  lastCursorSent = now;
+
+  const xPct = ((e.clientX / window.innerWidth) * 100).toFixed(2);
+  const yPct = ((e.clientY / window.innerHeight) * 100).toFixed(2);
+  const safeId = currentUser.username.replace(/[^a-zA-Z0-9_-]/g, "_");
+
+  fetch(FIREBASE_CURSOR_URL + "/" + safeId + ".json", {
+    method: "PUT",
+    body: JSON.stringify({
+      nama: currentUser.nama,
+      role: currentUser.role,
+      x: xPct,
+      y: yPct,
+      updatedAt: now
+    })
+  }).catch(() => {});
+});
+
+window.addEventListener("beforeunload", () => {
+  if (!currentUser || !["ADMIN", "DESIGNER"].includes(currentUser.role)) return;
+  const safeId = currentUser.username.replace(/[^a-zA-Z0-9_-]/g, "_");
+  navigator.sendBeacon(FIREBASE_CURSOR_URL + "/" + safeId + ".json?x-http-method-override=DELETE");
+});
+
+async function pollLiveCursors() {
+  const layer = document.getElementById("live-cursors-layer");
+  if (!layer || !currentUser || !["ADMIN", "DESIGNER"].includes(currentUser.role)) return;
+
+  try {
+    const res = await fetch(FIREBASE_CURSOR_URL + ".json");
+    const data = await res.json();
+    if (!data) { layer.innerHTML = ""; return; }
+
+    const now = Date.now();
+    const mySafeId = currentUser.username.replace(/[^a-zA-Z0-9_-]/g, "_");
+    const activeIds = new Set();
+
+    Object.entries(data).forEach(([id, c]) => {
+      if (id === mySafeId || !c || !["ADMIN", "DESIGNER"].includes(c.role)) return;
+      if (now - (c.updatedAt || 0) > 8000) return;
+
+      activeIds.add(id);
+      let el = document.getElementById("cursor-" + id);
+      if (!el) {
+        const color = getCursorColor(c.nama || id);
+        el = document.createElement("div");
+        el.id = "cursor-" + id;
+        el.className = "fixed transition-all duration-150 ease-out flex items-start gap-1";
+        el.innerHTML = `
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="${color}" stroke="#09090b" stroke-width="1.5">
+            <path d="M5.5 3.21V20.8c0 .45.54.67.85.35l4.86-4.86a.5.5 0 0 1 .35-.15h6.87a.5.5 0 0 0 .35-.85L6.35 2.85a.5.5 0 0 0-.85.35Z"/>
+          </svg>
+          <span style="background-color:${color}" class="text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-lg whitespace-nowrap mt-2.5">${c.nama}</span>
+        `;
+        layer.appendChild(el);
+      }
+      el.style.left = c.x + "vw";
+      el.style.top = c.y + "vh";
+    });
+
+    Array.from(layer.children).forEach(child => {
+      const cid = child.id.replace("cursor-", "");
+      if (!activeIds.has(cid)) child.remove();
+    });
+  } catch (e) {}
+}
+
+setInterval(pollLiveCursors, 250);
+
 init();
