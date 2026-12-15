@@ -1315,6 +1315,121 @@ async function fetchChatMessages() {
   } catch (e) {}
 }
 
+const CHAT_STICKERS = [
+  { emoji: "🫡", label: "Siap Grak!" },
+  { emoji: "🔥", label: "Gaspol!" },
+  { emoji: "✅", label: "ACC / Aman" },
+  { emoji: "🎨", label: "Lagi Desain" },
+  { emoji: "🙏", label: "Revisi Dikit" },
+  { emoji: "☕", label: "Ngopi Dulu" },
+  { emoji: "😱", label: "Deadline!" },
+  { emoji: "🎉", label: "Mantap Jiwa" }
+];
+
+function openAvatarPreview(nama, role, avatar) {
+  const modal = document.getElementById("avatar-preview-modal");
+  const img = document.getElementById("preview-avatar-img");
+  const init = document.getElementById("preview-avatar-initial");
+  document.getElementById("preview-avatar-name").innerText = nama || "User";
+  document.getElementById("preview-avatar-role").innerText = role || "-";
+
+  if (avatar && String(avatar).startsWith("data:image")) {
+    img.src = avatar;
+    img.classList.remove("hidden");
+    init.classList.add("hidden");
+  } else {
+    img.classList.add("hidden");
+    init.innerText = (nama || "U").charAt(0).toUpperCase();
+    init.classList.remove("hidden");
+  }
+  modal?.classList.remove("hidden");
+}
+
+function closeAvatarPreview() {
+  document.getElementById("avatar-preview-modal")?.classList.add("hidden");
+}
+
+function toggleStickerPicker() {
+  const picker = document.getElementById("sticker-picker");
+  if (!picker) return;
+  if (picker.innerHTML.trim() === "") {
+    CHAT_STICKERS.forEach(s => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-xl p-2 flex flex-col items-center justify-center gap-1 transition";
+      btn.innerHTML = `<span class="text-2xl">${s.emoji}</span><span class="text-[9px] text-zinc-400 truncate w-full text-center">${s.label}</span>`;
+      btn.onclick = () => {
+        picker.classList.add("hidden");
+        sendChatPayload("", `STICKER:${s.emoji}|${s.label}`);
+      };
+      picker.appendChild(btn);
+    });
+  }
+  picker.classList.toggle("hidden");
+}
+
+function handleChatImageUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = "";
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      const maxW = 480;
+      const scale = img.width > maxW ? maxW / img.width : 1;
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.65);
+      sendChatPayload("", dataUrl);
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function sendChatPayload(pesanText, mediaData = "") {
+  if (!currentUser || (!pesanText && !mediaData)) return;
+  const myAvatar = currentUser.avatar || "";
+
+  chatMessages.push({
+    timestamp: new Date().toISOString(),
+    nama: currentUser.nama,
+    role: currentUser.role,
+    pesan: pesanText,
+    avatar: myAvatar,
+    media: mediaData
+  });
+  renderChatMessages();
+  const box = document.getElementById("chat-messages");
+  if (box) box.scrollTop = box.scrollHeight;
+
+  isSendingChat = true;
+  try {
+    await fetch(SCRIPT_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "chat",
+        nama: currentUser.nama,
+        role: currentUser.role,
+        pesan: pesanText,
+        avatar: myAvatar,
+        media: mediaData
+      })
+    });
+  } catch (err) {
+    showToast("Gagal mengirim pesan.", "error");
+  } finally {
+    setTimeout(() => { isSendingChat = false; }, 3000);
+  }
+}
+
 function renderChatMessages() {
   const box = document.getElementById("chat-messages");
   if (!box) return;
@@ -1333,9 +1448,14 @@ function renderChatMessages() {
     const row = document.createElement("div");
     row.className = isMe ? "flex items-end justify-end gap-2" : "flex items-end justify-start gap-2";
 
-    // Avatar Bulat Mini (Foto atau Huruf Inisial)
-    const avatarWrap = document.createElement("div");
-    avatarWrap.className = "w-7 h-7 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center overflow-hidden text-[11px] font-bold text-zinc-200 shrink-0";
+    const avatarWrap = document.createElement("button");
+    avatarWrap.type = "button";
+    avatarWrap.title = "Lihat profil " + m.nama;
+    avatarWrap.onclick = (e) => {
+      e.stopPropagation();
+      openAvatarPreview(m.nama, m.role, m.avatar);
+    };
+    avatarWrap.className = "w-7 h-7 rounded-full bg-zinc-800 border border-zinc-700 hover:border-indigo-400 flex items-center justify-center overflow-hidden text-[11px] font-bold text-zinc-200 shrink-0 cursor-pointer transition";
     if (m.avatar && String(m.avatar).startsWith("data:image")) {
       const img = document.createElement("img");
       img.src = m.avatar;
@@ -1354,14 +1474,29 @@ function renderChatMessages() {
     const meta = document.createElement("div");
     meta.className = "text-[10px] text-zinc-400 mb-1 flex items-center gap-1.5 px-1";
     meta.innerHTML = `<span class="font-semibold text-zinc-300">${m.nama}</span><span class="${roleColor} font-bold">${m.role}</span><span>• ${timeStr}</span>`;
+    contentCol.appendChild(meta);
 
-    const bubble = document.createElement("div");
-    bubble.className = isMe
-      ? "bg-indigo-600 text-white px-3.5 py-2 rounded-2xl rounded-br-sm leading-relaxed break-words"
-      : "bg-zinc-900 border border-zinc-800 text-zinc-200 px-3.5 py-2 rounded-2xl rounded-bl-sm leading-relaxed break-words";
-    bubble.innerText = m.pesan;
+    if (m.media && String(m.media).startsWith("STICKER:")) {
+      const parts = String(m.media).replace("STICKER:", "").split("|");
+      const stickerBox = document.createElement("div");
+      stickerBox.className = "bg-zinc-900/90 border border-zinc-800 px-4 py-2.5 rounded-2xl flex flex-col items-center gap-1 shadow";
+      stickerBox.innerHTML = `<span class="text-4xl leading-none">${parts[0]}</span><span class="text-[10px] font-semibold text-zinc-300">${parts[1] || ""}</span>`;
+      contentCol.appendChild(stickerBox);
+    } else if (m.media && String(m.media).startsWith("data:image")) {
+      const imgBubble = document.createElement("img");
+      imgBubble.src = m.media;
+      imgBubble.className = "max-w-[200px] max-h-56 rounded-2xl border border-zinc-800 object-cover cursor-pointer hover:opacity-90 transition";
+      imgBubble.onclick = () => window.open(m.media, "_blank");
+      contentCol.appendChild(imgBubble);
+    } else {
+      const bubble = document.createElement("div");
+      bubble.className = isMe
+        ? "bg-indigo-600 text-white px-3.5 py-2 rounded-2xl rounded-br-sm leading-relaxed break-words"
+        : "bg-zinc-900 border border-zinc-800 text-zinc-200 px-3.5 py-2 rounded-2xl rounded-bl-sm leading-relaxed break-words";
+      bubble.innerText = m.pesan;
+      contentCol.appendChild(bubble);
+    }
 
-    contentCol.append(meta, bubble);
     if (isMe) {
       row.append(contentCol, avatarWrap);
     } else {
@@ -1375,42 +1510,13 @@ function renderChatMessages() {
 
 const chatFormEl = document.getElementById("chat-form");
 if (chatFormEl) {
-  chatFormEl.addEventListener("submit", async (e) => {
+  chatFormEl.addEventListener("submit", (e) => {
     e.preventDefault();
     const input = document.getElementById("chat-input");
     const pesan = input.value.trim();
-    if (!pesan || !currentUser) return;
-
-    const myAvatar = currentUser.avatar || "";
+    if (!pesan) return;
     input.value = "";
-
-    chatMessages.push({
-      timestamp: new Date().toISOString(),
-      nama: currentUser.nama,
-      role: currentUser.role,
-      pesan: pesan,
-      avatar: myAvatar
-    });
-    renderChatMessages();
-    const box = document.getElementById("chat-messages");
-    if (box) box.scrollTop = box.scrollHeight;
-
-    try {
-      await fetch(SCRIPT_URL, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          action: "chat",
-          nama: currentUser.nama,
-          role: currentUser.role,
-          pesan: pesan,
-          avatar: myAvatar
-        })
-      });
-    } catch (err) {
-      showToast("Gagal mengirim pesan.", "error");
-    }
+    sendChatPayload(pesan, "");
   });
 }
 
@@ -1678,7 +1784,7 @@ async function checkAnnouncements() {
 
     const imgEl = document.getElementById("ann-img");
     if (data.gambar && data.gambar.trim() !== "") {
-      imgEl.src = data.gambar.trim();
+imgEl.src = formatBroadcastImgUrl(data.gambar.trim());
       imgEl.classList.remove("hidden");
     } else {
       imgEl.classList.add("hidden");
@@ -1686,6 +1792,37 @@ async function checkAnnouncements() {
 
     document.getElementById("announcement-popup")?.classList.remove("hidden");
   } catch (e) {}
+}
+
+function formatBroadcastImgUrl(url) {
+  if (!url) return "";
+  const u = url.trim();
+  const gdriveMatch = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([a-zA-Z0-9_-]+)/);
+  if (gdriveMatch && gdriveMatch[1]) {
+    return ["https://drive.", "https://google.com", gdriveMatch[1], "&sz=w1000"].join("");
+  }
+  return u;
+}
+
+function compressBroadcastFile(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const maxW = 720;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.7));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 const bcFormEl = document.getElementById("broadcast-form");
@@ -1697,14 +1834,26 @@ if (bcFormEl) {
 
     const judul = document.getElementById("bc-title").value.trim();
     const pesan = document.getElementById("bc-message").value.trim();
-    const gambar = document.getElementById("bc-image").value.trim();
+    const fileInp = document.getElementById("bc-file-input");
+    let gambar = formatBroadcastImgUrl(document.getElementById("bc-image").value);
+
+    if (fileInp && fileInp.files && fileInp.files[0]) {
+      gambar = await compressBroadcastFile(fileInp.files[0]);
+    }
 
     try {
       await fetch(SCRIPT_URL, {
         method: "POST",
         mode: "no-cors",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action: "announcement", judul, pesan, gambar })
+        body: JSON.stringify({
+          action: "announcement",
+          judul,
+          pesan,
+          gambar,
+          senderNama: currentUser ? currentUser.nama : "Admin",
+          senderAvatar: currentUser ? (currentUser.avatar || "") : ""
+        })
       });
       bcFormEl.reset();
       closeBroadcastModal();
@@ -2101,5 +2250,102 @@ if (soundToggleEl) soundToggleEl.checked = isNotifSoundOn;
 
 
 
+
+
+let breakConfettiTimer = null;
+
+function spawnBreakConfetti() {
+  const layer = document.getElementById("break-confetti-layer");
+  if (!layer) return;
+  const el = document.createElement("div");
+  el.className = "confetti-text-item";
+  el.innerText = "ISTIRAHATTT🎉🥳";
+  el.style.left = Math.random() * 82 + "vw";
+  const duration = 2.8 + Math.random() * 2.2;
+  el.style.animationDuration = duration + "s";
+  const colors = ["#fbbf24", "#f43f5e", "#34d399", "#818cf8", "#38bdf8"];
+  el.style.color = colors[Math.floor(Math.random() * colors.length)];
+  layer.appendChild(el);
+  setTimeout(() => el.remove(), duration * 1000);
+}
+
+function unmuteBreakVideo() {
+  const vid = document.getElementById("break-video");
+  const btn = document.getElementById("break-unmute-btn");
+  if (vid) {
+    vid.muted = false;
+    vid.play().catch(() => {});
+  }
+  if (btn) btn.classList.add("hidden");
+}
+
+function checkBreakLockout() {
+  const now = new Date();
+  const h = now.getHours();
+  const m = now.getMinutes();
+  // Aktif dari pukul 11:50 sampai 11:59 (tepat 12:00 otomatis tertutup)
+  const isBreakTime = (h === 11 && m >= 50 && m <= 59);
+
+  const modal = document.getElementById("break-lock-modal");
+  const vid = document.getElementById("break-video");
+  const unmuteBtn = document.getElementById("break-unmute-btn");
+  if (!modal) return;
+
+  if (isBreakTime) {
+    if (modal.classList.contains("hidden")) {
+      modal.classList.remove("hidden");
+      if (vid) {
+        vid.currentTime = 0;
+        vid.muted = false;
+        vid.play().catch(() => {
+          // Jika browser memblokir autoplay bersuara, putar muted dulu & tampilkan tombol Nyalakan Suara
+          vid.muted = true;
+          vid.play().catch(() => {});
+          if (unmuteBtn) unmuteBtn.classList.remove("hidden");
+        });
+      }
+      if (!breakConfettiTimer) {
+        for (let i = 0; i < 8; i++) setTimeout(spawnBreakConfetti, i * 200);
+        breakConfettiTimer = setInterval(spawnBreakConfetti, 350);
+      }
+    }
+  } else {
+    if (!modal.classList.contains("hidden")) {
+      modal.classList.add("hidden");
+      if (vid) {
+        vid.pause();
+        vid.currentTime = 0;
+      }
+      if (breakConfettiTimer) {
+        clearInterval(breakConfettiTimer);
+        breakConfettiTimer = null;
+      }
+      const layer = document.getElementById("break-confetti-layer");
+      if (layer) layer.innerHTML = "";
+    }
+  }
+}
+
+setInterval(checkBreakLockout, 1000);
+checkBreakLockout();
+
+
+const APP_VERSION = "1.0.0";
+
+async function checkAppUpdate() {
+  try {
+    const res = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && data.version && data.version !== APP_VERSION) {
+      showToast("Update sistem baru tersedia! Memuat ulang otomatis...");
+      setTimeout(() => {
+        window.location.reload();
+      }, 2000);
+    }
+  } catch (e) {}
+}
+
+setInterval(checkAppUpdate, 30000);
 
 init();
