@@ -2402,10 +2402,12 @@ const FIREBASE_CURSOR_URL = ["https://", "designhub-cursor-default-rtdb.", "asia
 let lastCursorSent = 0;
 
 function getCurrentViewSignature() {
-  if (!document.getElementById("view-request")?.classList.contains("hidden")) return "request|";
-  if (!document.getElementById("view-report")?.classList.contains("hidden")) return "report|";
-  const picLabel = document.getElementById("pic-selected-label")?.innerText?.trim() || "Semua PIC";
-  return "dashboard|" + picLabel;
+  if (!document.getElementById("view-request")?.classList.contains("hidden")) return "request";
+  if (!document.getElementById("view-report")?.classList.contains("hidden")) return "report";
+  let raw = document.getElementById("pic-selected-label")?.innerText?.trim() || "Semua PIC";
+  // Bersihkan awalan "PIC:" dan angka "(12)" di belakang agar Admin & Designer selalu cocok
+  let cleanPic = raw.replace(/^PIC:s*/i, "").replace(/s*(d+)s*$/, "").trim().toUpperCase();
+  return "dashboard|" + cleanPic;
 }
 
 function getCursorColor(str) {
@@ -2466,7 +2468,7 @@ async function pollLiveCursors() {
 
     Object.entries(data).forEach(([id, c]) => {
       if (id === mySafeId || !c || !["ADMIN", "DESIGNER"].includes(c.role)) return;
-      if (now - (c.updatedAt || 0) > 6000) return;
+      if (now - (c.updatedAt || 0) > 2500) return;
       if ((c.sig || "dashboard|Semua PIC") !== mySig) return;
 
       activeIds.add(id);
@@ -2475,7 +2477,7 @@ async function pollLiveCursors() {
         const color = getCursorColor(c.nama || id);
         el = document.createElement("div");
         el.id = "cursor-" + id;
-        el.className = "absolute transition-all duration-150 ease-out flex items-start gap-1";
+        el.className = "absolute transition-all duration-150 ease-out flex items-start gap-1 opacity-75 pointer-events-none";
         el.innerHTML = `
           <svg width="16" height="16" viewBox="0 0 24 24" fill="${color}" stroke="#09090b" stroke-width="1.5">
             <path d="M5.5 3.21V20.8c0 .45.54.67.85.35l4.86-4.86a.5.5 0 0 1 .35-.15h6.87a.5.5 0 0 0 .35-.85L6.35 2.85a.5.5 0 0 0-.85.35Z"/>
@@ -2498,7 +2500,6 @@ async function pollLiveCursors() {
 setInterval(pollLiveCursors, 250);
 
 
-let isFirstRefreshCheck = true;
 async function checkFirebaseForceRefresh() {
   if (!currentUser || typeof FIREBASE_CURSOR_URL === "undefined") return;
   try {
@@ -2507,24 +2508,23 @@ async function checkFirebaseForceRefresh() {
     const data = await res.json();
     if (!data || !data.ts) return;
 
+    const serverTs = String(data.ts);
     const lastSeenTs = localStorage.getItem("designhub_last_force_ts");
-    if (isFirstRefreshCheck) {
-      isFirstRefreshCheck = false;
-      if (!lastSeenTs) {
-        localStorage.setItem("designhub_last_force_ts", data.ts);
-        return;
-      }
+
+    if (!lastSeenTs) {
+      localStorage.setItem("designhub_last_force_ts", serverTs);
+      return;
     }
 
-    if (lastSeenTs !== String(data.ts)) {
-      localStorage.setItem("designhub_last_force_ts", String(data.ts));
+    if (lastSeenTs !== serverTs) {
+      localStorage.setItem("designhub_last_force_ts", serverTs);
       showToast("Admin memperbarui sistem! Melakukan Hard Refresh...");
       setTimeout(() => {
-        window.location.href = window.location.pathname + "?v=" + Date.now();
-      }, 1000);
+        window.location.replace(window.location.pathname + "?v=" + Date.now());
+      }, 800);
     }
   } catch (e) {}
 }
-setInterval(checkFirebaseForceRefresh, 3000);
+setInterval(checkFirebaseForceRefresh, 2500);
 
 init();
