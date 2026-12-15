@@ -2603,4 +2603,81 @@ async function pollOnlineUsers() {
 setInterval(() => { updateMyPresence(); pollOnlineUsers(); }, 8000);
 setTimeout(() => { updateMyPresence(); pollOnlineUsers(); }, 1500);
 
+
+let pulangConfettiTimer = null;
+
+function spawnPulangConfetti() {
+  const layer = document.getElementById("pulang-confetti-layer");
+  if (!layer) return;
+  const el = document.createElement("div");
+  el.className = "confetti-text-item";
+  el.innerText = "WAKTUNYA PULANGGG🎉🏠";
+  el.style.left = Math.random() * 78 + "vw";
+  const duration = 2.8 + Math.random() * 2.2;
+  el.style.animationDuration = duration + "s";
+  const colors = ["#34d399", "#fbbf24", "#38bdf8", "#f43f5e", "#a78bfa"];
+  el.style.color = colors[Math.floor(Math.random() * colors.length)];
+  layer.appendChild(el);
+  setTimeout(() => el.remove(), duration * 1000);
+}
+
+function unmutePulangVideo() {
+  const vid = document.getElementById("pulang-video");
+  const btn = document.getElementById("pulang-unmute-btn");
+  if (vid) {
+    vid.muted = false;
+    vid.play().catch(() => {});
+  }
+  if (btn) btn.classList.add("hidden");
+}
+
+function checkPulangLockout() {
+  const now = new Date();
+  const h = now.getHours();
+  const m = now.getMinutes();
+  // Aktif dari pukul 16:55 sampai 16:59 (tepat 17:00 otomatis tertutup)
+  const isPulangTime = (h === 16 && m >= 55 && m <= 59);
+
+  const modal = document.getElementById("pulang-lock-modal");
+  const vid = document.getElementById("pulang-video");
+  const unmuteBtn = document.getElementById("pulang-unmute-btn");
+  if (!modal) return;
+
+  if (isPulangTime) {
+    if (modal.classList.contains("hidden")) {
+      modal.classList.remove("hidden");
+      if (vid) {
+        vid.currentTime = 0;
+        vid.muted = false;
+        vid.play().catch(() => {
+          vid.muted = true;
+          vid.play().catch(() => {});
+          if (unmuteBtn) unmuteBtn.classList.remove("hidden");
+        });
+      }
+      if (!pulangConfettiTimer) {
+        for (let i = 0; i < 8; i++) setTimeout(spawnPulangConfetti, i * 200);
+        pulangConfettiTimer = setInterval(spawnPulangConfetti, 350);
+      }
+    }
+  } else {
+    if (!modal.classList.contains("hidden")) {
+      modal.classList.add("hidden");
+      if (vid) {
+        vid.pause();
+        vid.currentTime = 0;
+      }
+      if (pulangConfettiTimer) {
+        clearInterval(pulangConfettiTimer);
+        pulangConfettiTimer = null;
+      }
+      const layer = document.getElementById("pulang-confetti-layer");
+      if (layer) layer.innerHTML = "";
+    }
+  }
+}
+
+setInterval(checkPulangLockout, 1000);
+checkPulangLockout();
+
 init();
