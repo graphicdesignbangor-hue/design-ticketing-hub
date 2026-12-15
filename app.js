@@ -2403,10 +2403,11 @@ document.addEventListener("keydown", (e) => {
 const FIREBASE_CURSOR_URL = ["https://", "designhub-cursor-default-rtdb.", "asia-southeast1.", "firebasedatabase.app/cursors"].join("");
 let lastCursorSent = 0;
 
-function getCurrentActivePage() {
-  if (!document.getElementById("view-request")?.classList.contains("hidden")) return "request";
-  if (!document.getElementById("view-report")?.classList.contains("hidden")) return "report";
-  return "dashboard";
+function getCurrentViewSignature() {
+  if (!document.getElementById("view-request")?.classList.contains("hidden")) return "request|";
+  if (!document.getElementById("view-report")?.classList.contains("hidden")) return "report|";
+  const picLabel = document.getElementById("pic-selected-label")?.innerText?.trim() || "Semua PIC";
+  return "dashboard|" + picLabel;
 }
 
 function getCursorColor(str) {
@@ -2433,7 +2434,7 @@ document.addEventListener("mousemove", (e) => {
     body: JSON.stringify({
       nama: currentUser.nama,
       role: currentUser.role,
-      page: getCurrentActivePage(),
+      sig: getCurrentViewSignature(),
       x: relX,
       y: relY,
       updatedAt: now
@@ -2458,7 +2459,7 @@ async function pollLiveCursors() {
 
     const now = Date.now();
     const mySafeId = currentUser.username.replace(/[^a-zA-Z0-9_-]/g, "_");
-    const myPage = getCurrentActivePage();
+    const mySig = getCurrentViewSignature();
     const mainEl = document.querySelector("main") || document.body;
     const rect = mainEl.getBoundingClientRect();
     const offsetLeft = rect.left + window.scrollX;
@@ -2468,7 +2469,7 @@ async function pollLiveCursors() {
     Object.entries(data).forEach(([id, c]) => {
       if (id === mySafeId || !c || !["ADMIN", "DESIGNER"].includes(c.role)) return;
       if (now - (c.updatedAt || 0) > 6000) return;
-      if ((c.page || "dashboard") !== myPage) return;
+      if ((c.sig || "dashboard|Semua PIC") !== mySig) return;
 
       activeIds.add(id);
       let el = document.getElementById("cursor-" + id);
