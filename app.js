@@ -2400,8 +2400,14 @@ document.addEventListener("keydown", (e) => {
 });
 
 
-const FIREBASE_CURSOR_URL = "https://designhub-cursor-default-rtdb.asia-southeast1.firebasedatabase.app/cursors";
+const FIREBASE_CURSOR_URL = ["https://", "designhub-cursor-default-rtdb.", "asia-southeast1.", "firebasedatabase.app/cursors"].join("");
 let lastCursorSent = 0;
+
+function getCurrentActivePage() {
+  if (!document.getElementById("view-request")?.classList.contains("hidden")) return "request";
+  if (!document.getElementById("view-report")?.classList.contains("hidden")) return "report";
+  return "dashboard";
+}
 
 function getCursorColor(str) {
   const palette = ["#ec4899", "#f59e0b", "#10b981", "#06b6d4", "#8b5cf6", "#f43f5e"];
@@ -2416,9 +2422,10 @@ document.addEventListener("mousemove", (e) => {
   if (now - lastCursorSent < 120) return;
   lastCursorSent = now;
 
-  const docW = document.documentElement.scrollWidth || window.innerWidth;
-  const xPct = ((e.pageX / docW) * 100).toFixed(2);
-  const yPx = Math.round(e.pageY);
+  const mainEl = document.querySelector("main") || document.body;
+  const rect = mainEl.getBoundingClientRect();
+  const relX = Math.round(e.clientX - rect.left);
+  const relY = Math.round(e.clientY - rect.top);
   const safeId = currentUser.username.replace(/[^a-zA-Z0-9_-]/g, "_");
 
   fetch(FIREBASE_CURSOR_URL + "/" + safeId + ".json", {
@@ -2426,8 +2433,9 @@ document.addEventListener("mousemove", (e) => {
     body: JSON.stringify({
       nama: currentUser.nama,
       role: currentUser.role,
-      x: xPct,
-      y: yPx,
+      page: getCurrentActivePage(),
+      x: relX,
+      y: relY,
       updatedAt: now
     })
   }).catch(() => {});
@@ -2450,11 +2458,17 @@ async function pollLiveCursors() {
 
     const now = Date.now();
     const mySafeId = currentUser.username.replace(/[^a-zA-Z0-9_-]/g, "_");
+    const myPage = getCurrentActivePage();
+    const mainEl = document.querySelector("main") || document.body;
+    const rect = mainEl.getBoundingClientRect();
+    const offsetLeft = rect.left + window.scrollX;
+    const offsetTop = rect.top + window.scrollY;
     const activeIds = new Set();
 
     Object.entries(data).forEach(([id, c]) => {
       if (id === mySafeId || !c || !["ADMIN", "DESIGNER"].includes(c.role)) return;
-      if (now - (c.updatedAt || 0) > 8000) return;
+      if (now - (c.updatedAt || 0) > 6000) return;
+      if ((c.page || "dashboard") !== myPage) return;
 
       activeIds.add(id);
       let el = document.getElementById("cursor-" + id);
@@ -2471,8 +2485,8 @@ async function pollLiveCursors() {
         `;
         layer.appendChild(el);
       }
-      el.style.left = c.x + "vw";
-      el.style.top = (String(c.y).includes(".") ? c.y + "vh" : c.y + "px");
+      el.style.left = (offsetLeft + Number(c.x)) + "px";
+      el.style.top = (offsetTop + Number(c.y)) + "px";
     });
 
     Array.from(layer.children).forEach(child => {
