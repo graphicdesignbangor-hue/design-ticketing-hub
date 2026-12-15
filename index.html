@@ -45,6 +45,27 @@
         <button type="submit" id="login-btn" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2.5 rounded-xl text-sm transition shadow-lg shadow-indigo-500/20">Masuk ke Dashboard</button>
 
       </form>
+
+            <form id="register-form" class="hidden space-y-3.5">
+        <div>
+          <label class="block text-xs font-medium text-zinc-400 mb-1">Nama Lengkap / Divisi</label>
+          <input type="text" id="reg-nama" required placeholder="Contoh: Budi (Socmed)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 focus:border-indigo-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-zinc-400 mb-1">Username Baru</label>
+          <input type="text" id="reg-user" required placeholder="Tanpa spasi, misal: budi.socmed" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 focus:border-indigo-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-zinc-400 mb-1">Password</label>
+          <input type="password" id="reg-pass" required placeholder="Buat password" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 focus:border-indigo-500 focus:outline-none">
+        </div>
+        <button type="submit" id="reg-btn" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-xl text-sm transition shadow-lg">Daftar Akun Baru</button>
+      </form>
+
+      <div class="text-center pt-2 border-t border-zinc-800/80">
+        <button type="button" onclick="toggleAuthMode()" id="auth-switch-btn" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium transition">Belum punya akun? Buat akun baru</button>
+      </div>
+
     </div>
   </div>
 
@@ -76,10 +97,13 @@
           <span class="hidden lg:inline">Broadcast</span>
         </button>
 
-     <!-- TOMBOL CUSTOM WALLPAPER LOKAL -->
-     <button onclick="openThemeModal()" title="Ganti Wallpaper Pribadi" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white p-2 rounded-xl transition flex items-center justify-center">
-       <span class="text-sm leading-none">🎨</span>
-     </button>
+                <button onclick="openUsersModal()" id="manage-users-btn" class="hidden bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
+          <span>👥</span>
+          <span class="hidden lg:inline">Kelola Akun</span>
+        </button>
+
+
+     
 
 
 
@@ -121,6 +145,11 @@
               <span>📷 Ganti Foto Profil</span>
               <input type="file" accept="image/*" onchange="handleAvatarUpload(event)" class="hidden">
             </label>
+
+                     <button onclick="openSettingsModal()" class="w-full flex items-center justify-center gap-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 py-2 rounded-xl font-medium transition">
+           <span>⚙️ Settings & Tampilan</span>
+         </button>
+
 
             <button onclick="logoutUser()" class="w-full bg-rose-500/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-500/20 py-2 rounded-xl font-semibold transition">Keluar Akun</button>
           </div>
@@ -531,39 +560,96 @@
   
 </div>
 
-
-
-  <script src="app.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
-
-<!-- MODAL CUSTOM WALLPAPER PRIBADI -->
-<div id="theme-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeThemeModal()">
-  <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4" onclick="event.stopPropagation()">
-    <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
-      <div>
-        <h3 class="text-sm font-bold text-zinc-100">🎨 Wallpaper Pribadi</h3>
-        <p class="text-[11px] text-zinc-400">Hanya tampil di browser perangkat Anda</p>
-      </div>
-      <button onclick="closeThemeModal()" class="text-zinc-400 hover:text-white">✕</button>
-    </div>
-    <div class="space-y-4 text-xs">
-      <div>
-        <label class="block text-zinc-400 mb-1.5">Pilih Foto dari Perangkat</label>
-        <input type="file" id="bg-file-input" accept="image/*" onchange="handleBgUpload(event)" class="w-full text-xs text-zinc-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer bg-zinc-950 border border-zinc-800 rounded-xl p-1.5">
-      </div>
-      <div>
-        <div class="flex justify-between text-zinc-400 mb-1">
-          <span>Tingkat Gelap Overlay (Agar Teks Terbaca)</span>
-          <span id="bg-dim-label" class="font-bold text-zinc-200">78%</span>
+  <!-- MODAL KELOLA AKUN & ROLE (KHUSUS ADMIN) -->
+  <div id="users-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeUsersModal()">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-zinc-100">👥 Kelola Akun & Hak Akses</h3>
+          <p class="text-[11px] text-zinc-400">Tentukan role akun baru agar bisa masuk ke sistem</p>
         </div>
-        <input type="range" id="bg-dim-slider" min="30" max="95" value="78" oninput="updateBgDim(this.value)" class="w-full accent-indigo-500 cursor-pointer">
+        <button onclick="closeUsersModal()" class="text-zinc-400 hover:text-white">✕</button>
       </div>
-      <div class="flex gap-2 pt-2">
-        <button onclick="resetCustomBg()" class="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 py-2 rounded-xl font-medium transition">Reset Default</button>
-        <button onclick="closeThemeModal()" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white py-2 rounded-xl font-semibold transition">Selesai</button>
+      <div id="users-list-container" class="max-h-96 overflow-y-auto no-scrollbar divide-y divide-zinc-800/80 text-xs">
+        <div class="py-8 text-center text-zinc-500">Memuat daftar akun...</div>
       </div>
     </div>
   </div>
+
+<!-- MODAL CUSTOM WALLPAPER PRIBADI -->
+  <!-- MODAL SETTINGS & PERSONALISASI LENGKAP -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeSettingsModal()">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto no-scrollbar" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-zinc-100">⚙️ Settings & Personalisasi</h3>
+          <p class="text-[11px] text-zinc-400">Kelola keamanan akun & tampilan browser Anda</p>
+        </div>
+        <button onclick="closeSettingsModal()" class="text-zinc-400 hover:text-white">✕</button>
+      </div>
+
+      <div class="space-y-3 bg-zinc-950/60 border border-zinc-800/80 rounded-xl p-4 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-zinc-200">🔐 Keamanan Akun</span>
+          <span id="set-username-badge" class="font-mono text-[11px] text-indigo-400">@username</span>
+        </div>
+
+        <div>
+          <label class="block text-zinc-400 mb-1">Password Saat Ini</label>
+          <div class="relative">
+            <input type="password" id="set-old-pass" readonly class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2 text-zinc-300 font-mono pr-10 focus:outline-none">
+            <button type="button" onclick="toggleShowOldPass()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white">👁️</button>
+          </div>
+        </div>
+
+        <form id="change-pass-form" class="space-y-2.5 pt-1">
+          <div>
+            <label class="block text-zinc-400 mb-1">Password Baru</label>
+            <input type="text" id="set-new-pass" required placeholder="Ketik password baru..." class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2 text-zinc-100 focus:border-indigo-500 focus:outline-none">
+          </div>
+          <button type="submit" id="save-pass-btn" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2 rounded-xl transition">Simpan Password Baru</button>
+        </form>
+      </div>
+
+      <div class="space-y-3.5 bg-zinc-950/60 border border-zinc-800/80 rounded-xl p-4 text-xs">
+        <span class="font-bold text-zinc-200 block">🎨 Customize Tampilan (Lokal)</span>
+
+        <div>
+          <label class="block text-zinc-400 mb-1.5">Warna Accent Utama</label>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" onclick="setAccentColor('#4f46e5')" class="w-6 h-6 rounded-full bg-indigo-600 border-2 border-white/20 hover:scale-110 transition"></button>
+            <button type="button" onclick="setAccentColor('#10b981')" class="w-6 h-6 rounded-full bg-emerald-500 border-2 border-white/20 hover:scale-110 transition"></button>
+            <button type="button" onclick="setAccentColor('#e11d48')" class="w-6 h-6 rounded-full bg-rose-600 border-2 border-white/20 hover:scale-110 transition"></button>
+            <button type="button" onclick="setAccentColor('#f59e0b')" class="w-6 h-6 rounded-full bg-amber-500 border-2 border-white/20 hover:scale-110 transition"></button>
+            <button type="button" onclick="setAccentColor('#06b6d4')" class="w-6 h-6 rounded-full bg-cyan-500 border-2 border-white/20 hover:scale-110 transition"></button>
+            <button type="button" onclick="setAccentColor('#9333ea')" class="w-6 h-6 rounded-full bg-purple-600 border-2 border-white/20 hover:scale-110 transition"></button>
+            <label class="ml-auto flex items-center gap-1.5 bg-zinc-900 border border-zinc-700 px-2.5 py-1 rounded-lg cursor-pointer hover:border-zinc-500">
+              <span class="text-[11px] text-zinc-300">Bebas:</span>
+              <input type="color" id="accent-color-picker" value="#4f46e5" oninput="setAccentColor(this.value)" class="w-5 h-5 bg-transparent border-0 cursor-pointer">
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-zinc-400 mb-1.5">Wallpaper Pribadi</label>
+          <input type="file" id="bg-file-input" accept="image/*" onchange="handleBgUpload(event)" class="w-full text-xs text-zinc-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer bg-zinc-900 border border-zinc-800 rounded-xl p-1">
+        </div>
+
+        <div>
+          <div class="flex justify-between text-zinc-400 mb-1">
+            <span>Tingkat Gelap Overlay</span>
+            <span id="bg-dim-label" class="font-bold text-zinc-200">78%</span>
+          </div>
+          <input type="range" id="bg-dim-slider" min="30" max="95" value="78" oninput="updateBgDim(this.value)" class="w-full accent-indigo-500 cursor-pointer">
+        </div>
+
+        <button type="button" onclick="resetCustomThemeAll()" class="w-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 py-2 rounded-xl font-medium transition">Reset Warna & Wallpaper ke Default</button>
+      </div>
+    </div>
+  </div>
+<script src="app.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+
 </body>
 </html>

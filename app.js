@@ -56,7 +56,10 @@ function applyRolePermissions() {
   document.getElementById("insights-drawer").classList.toggle("hidden", isRequester);
   const bcBtn = document.getElementById("broadcast-btn");
   if (bcBtn) bcBtn.classList.toggle("hidden", currentUser.role !== "ADMIN");
+  const muBtn = document.getElementById("manage-users-btn");
+  if (muBtn) muBtn.classList.toggle("hidden", currentUser.role !== "ADMIN");
 }
+
 
 
 function logoutUser() {
@@ -1829,6 +1832,216 @@ function handleAvatarUpload(event) {
   };
   reader.readAsDataURL(file);
 }
+
+
+let isRegisterMode = false;
+
+function toggleAuthMode() {
+  isRegisterMode = !isRegisterMode;
+  document.getElementById("login-form")?.classList.toggle("hidden", isRegisterMode);
+  document.getElementById("register-form")?.classList.toggle("hidden", !isRegisterMode);
+  const switchBtn = document.getElementById("auth-switch-btn");
+  if (switchBtn) {
+    switchBtn.innerText = isRegisterMode ? "Sudah punya akun? Masuk di sini" : "Belum punya akun? Buat akun baru";
+  }
+}
+
+const regFormEl = document.getElementById("register-form");
+if (regFormEl) {
+  regFormEl.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("reg-btn");
+    btn.disabled = true; btn.innerText = "Mendaftarkan akun...";
+    const nama = document.getElementById("reg-nama").value.trim();
+    const username = document.getElementById("reg-user").value.trim();
+    const password = document.getElementById("reg-pass").value.trim();
+
+    try {
+      const res = await fetch(SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "register", nama, username, password })
+      });
+      const data = await res.json();
+      if (data.status === "registered") {
+        regFormEl.reset();
+        toggleAuthMode();
+        showToast(data.message, "success");
+      } else {
+        showToast(data.message || "Gagal mendaftar.", "error");
+      }
+    } catch (err) {
+      showToast("Gagal terhubung ke server.", "error");
+    } finally {
+      btn.disabled = false; btn.innerText = "Daftar Akun Baru";
+    }
+  });
+}
+
+async function openUsersModal() {
+  document.getElementById("users-modal")?.classList.remove("hidden");
+  const box = document.getElementById("users-list-container");
+  box.innerHTML = '<div class="py-8 text-center text-zinc-500">Memuat daftar akun...</div>';
+
+  try {
+    const res = await fetch(SCRIPT_URL + "?type=users");
+    const users = await res.json();
+    box.innerHTML = "";
+    users.forEach(u => {
+      const isPending = u.role === "PENDING" || u.role === "";
+      const row = document.createElement("div");
+      row.className = "py-3 flex items-center justify-between gap-3";
+      row.innerHTML = `
+        <div class="min-w-0">
+          <div class="font-bold text-zinc-100 truncate flex items-center gap-2">
+            <span>${u.nama || u.username}</span>
+            ${isPending ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Menunggu Role</span>' : ''}
+          </div>
+          <div class="text-[11px] text-zinc-400 font-mono">@${u.username}</div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <select id="role-sel-${u.username}" class="bg-zinc-950 border border-zinc-700 text-zinc-200 rounded-lg px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none">
+            <option value="PENDING" ${u.role === "PENDING" ? "selected" : ""}>PENDING (Nonaktif)</option>
+            <option value="REQUESTER" ${u.role === "REQUESTER" ? "selected" : ""}>REQUESTER</option>
+            <option value="DESIGNER" ${u.role === "DESIGNER" ? "selected" : ""}>DESIGNER</option>
+            <option value="ADMIN" ${u.role === "ADMIN" ? "selected" : ""}>ADMIN</option>
+          </select>
+          <button onclick="saveUserRole('${u.username}', this)" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg font-semibold transition">Simpan</button>
+        </div>
+      `;
+      box.appendChild(row);
+    });
+  } catch (e) {
+    box.innerHTML = '<div class="py-8 text-center text-rose-400">Gagal memuat daftar akun.</div>';
+  }
+}
+
+function closeUsersModal() {
+  document.getElementById("users-modal")?.classList.add("hidden");
+}
+
+async function saveUserRole(username, btn) {
+  const sel = document.getElementById("role-sel-" + username);
+  if (!sel) return;
+  const newRole = sel.value;
+  btn.disabled = true; btn.innerText = "...";
+  try {
+    await fetch(SCRIPT_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "update_role", username, role: newRole })
+    });
+    showToast(`Role @${username} diubah menjadi ${newRole}!`);
+    setTimeout(openUsersModal, 800);
+  } catch (e) {
+    showToast("Gagal mengubah role.", "error");
+    btn.disabled = false; btn.innerText = "Simpan";
+  }
+}
+
+
+function openSettingsModal() {
+  document.getElementById("profile-dropdown")?.classList.add("hidden");
+  if (currentUser) {
+    document.getElementById("set-username-badge").innerText = "@" + currentUser.username;
+    const oldPassInp = document.getElementById("set-old-pass");
+    if (oldPassInp) {
+      oldPassInp.type = "password";
+      oldPassInp.value = currentUser.password || "••••••••";
+    }
+  }
+  document.getElementById("settings-modal")?.classList.remove("hidden");
+}
+
+function closeSettingsModal() {
+  document.getElementById("settings-modal")?.classList.add("hidden");
+}
+
+function toggleShowOldPass() {
+  const inp = document.getElementById("set-old-pass");
+  if (!inp) return;
+  inp.type = inp.type === "password" ? "text" : "password";
+}
+
+const changePassForm = document.getElementById("change-pass-form");
+if (changePassForm) {
+  changePassForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!currentUser) return;
+    const newPass = document.getElementById("set-new-pass").value.trim();
+    if (!newPass) return;
+
+    const btn = document.getElementById("save-pass-btn");
+    btn.disabled = true; btn.innerText = "Menyimpan password...";
+
+    try {
+      await fetch(SCRIPT_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "change_password",
+          username: currentUser.username,
+          newPassword: newPass
+        })
+      });
+      currentUser.password = newPass;
+      if (localStorage.getItem("designhub_user")) {
+        localStorage.setItem("designhub_user", JSON.stringify(currentUser));
+      } else {
+        sessionStorage.setItem("designhub_user", JSON.stringify(currentUser));
+      }
+      document.getElementById("set-old-pass").value = newPass;
+      document.getElementById("set-new-pass").value = "";
+      showToast("Password berhasil diperbarui!");
+    } catch (err) {
+      showToast("Gagal mengubah password.", "error");
+    } finally {
+      btn.disabled = false; btn.innerText = "Simpan Password Baru";
+    }
+  });
+}
+
+function setAccentColor(hex) {
+  localStorage.setItem("designhub_accent_color", hex);
+  applySavedAccent();
+}
+
+function applySavedAccent() {
+  const hex = localStorage.getItem("designhub_accent_color") || "#4f46e5";
+  const picker = document.getElementById("accent-color-picker");
+  if (picker) picker.value = hex;
+
+  let styleTag = document.getElementById("dynamic-accent-style");
+  if (!styleTag) {
+    styleTag = document.createElement("style");
+    styleTag.id = "dynamic-accent-style";
+    document.head.appendChild(styleTag);
+  }
+
+  if (hex === "#4f46e5") {
+    styleTag.innerHTML = "";
+    return;
+  }
+
+  styleTag.innerHTML = `
+    .bg-indigo-600 { background-color: ${hex} !important; }
+    .hover\\:bg-indigo-500:hover, .hover\\:bg-indigo-600:hover { background-color: ${hex} !important; filter: brightness(1.12); }
+    .text-indigo-400, .text-indigo-300 { color: ${hex} !important; filter: brightness(1.25); }
+    .border-indigo-500, .focus\\:border-indigo-500:focus { border-color: ${hex} !important; }
+    .bg-indigo-600\\/20, .bg-indigo-500\\/20 { background-color: ${hex}33 !important; }
+  `;
+}
+
+function resetCustomThemeAll() {
+  localStorage.removeItem("designhub_accent_color");
+  resetCustomBg();
+  applySavedAccent();
+  showToast("Warna & wallpaper dikembalikan ke default!");
+}
+
+applySavedAccent();
 
 
 
