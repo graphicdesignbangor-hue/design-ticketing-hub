@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DesignOps - Ticketing & Brief Hub</title>
+  <title>DESIGNHUB</title>
   <link rel="icon" type="image/png" href="logo2.png?v=2">
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.https://googleapis.com" rel="stylesheet">
@@ -643,7 +643,17 @@
           <input type="range" id="bg-dim-slider" min="30" max="95" value="78" oninput="updateBgDim(this.value)" class="w-full accent-indigo-500 cursor-pointer">
         </div>
 
-        <button type="button" onclick="resetCustomThemeAll()" class="w-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 py-2 rounded-xl font-medium transition">Reset Warna & Wallpaper ke Default</button>
+                <div class="flex items-center justify-between pt-2 border-t border-zinc-800/80">
+          <div>
+            <span class="text-zinc-200 font-medium block">🔔 Suara Notifikasi Tiket & Chat</span>
+            <span class="text-[10px] text-zinc-400">Bunyi "ding" saat ada tiket atau pesan masuk</span>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="notif-sound-toggle" onchange="toggleNotifSound(this.checked)" class="sr-only peer">
+            <div class="w-9 h-5 bg-zinc-800 rounded-full peer peer-checked:bg-indigo-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+          </label>
+        </div>
+<button type="button" onclick="resetCustomThemeAll()" class="w-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 py-2 rounded-xl font-medium transition">Reset Warna & Wallpaper ke Default</button>
       </div>
     </div>
   </div>

@@ -150,7 +150,16 @@ function openBriefModal(ticketId) {
   } else {
     sisaEl.classList.add("hidden");
   }
-  document.getElementById("modal-brief").innerText = t.brief || "-";
+  const briefEl = document.getElementById("modal-brief");
+  const rawBrief = String(t.brief || "-");
+  const escapedBrief = rawBrief
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+  briefEl.innerHTML = escapedBrief.replace(
+    /(https?:\/\/[^\s<]+)/g,
+    '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-indigo-400 hover:text-indigo-300 underline break-all transition">$1</a>'
+  );
   const links = document.getElementById("modal-links");
   links.innerHTML = "";
   const makeLink = (url, activeText, emptyText, primary) => {
@@ -711,7 +720,12 @@ async function silentSync() {
     const res = await fetch(SCRIPT_URL);
     const fresh = await res.json();
     localStorage.setItem("designhub_tickets_cache", JSON.stringify(fresh));
-    if (JSON.stringify(fresh) !== JSON.stringify(allTickets)) { allTickets = fresh; renderFilters(); renderTickets(); }
+    if (JSON.stringify(fresh) !== JSON.stringify(allTickets)) {
+      if (fresh.length > allTickets.length) playSoftDing();
+      allTickets = fresh;
+      renderFilters();
+      renderTickets();
+    }
   } catch (e) {}
 }
 
@@ -1291,6 +1305,10 @@ async function fetchChatMessages() {
     if (Array.isArray(data) && (data.length === 0 || data[0].pesan !== undefined)) {
       if (JSON.stringify(data) !== JSON.stringify(chatMessages)) {
         chatMessages = data;
+                  const myName = currentUser ? currentUser.nama : "";
+          const lastMsg = data[data.length - 1];
+          if (lastMsg && lastMsg.nama !== myName) playSoftDing();
+
         renderChatMessages();
       }
     }
@@ -2042,6 +2060,45 @@ function resetCustomThemeAll() {
 }
 
 applySavedAccent();
+
+
+
+let isNotifSoundOn = localStorage.getItem("designhub_notif_sound") !== "false"; // Default aktif
+
+function playSoftDing() {
+  if (!isNotifSoundOn) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, ctx.currentTime); // Nada A5 jernih
+    osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.12); // Naik ke D6
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.45);
+  } catch (e) {}
+}
+
+function toggleNotifSound(checked) {
+  isNotifSoundOn = checked;
+  localStorage.setItem("designhub_notif_sound", checked);
+  if (checked) {
+    playSoftDing(); // Langsung tes bunyi "ding" saat dinyalakan
+    showToast("Suara notifikasi tiket & chat aktif!");
+  } else {
+    showToast("Suara notifikasi dimatikan.");
+  }
+}
+
+const soundToggleEl = document.getElementById("notif-sound-toggle");
+if (soundToggleEl) soundToggleEl.checked = isNotifSoundOn;
+
+
 
 
 
