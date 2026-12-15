@@ -2383,4 +2383,20 @@ async function checkAppUpdate() {
 setInterval(checkAppUpdate, 30000);
 
 applyRolePermissions();
+
+document.addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") {
+    const briefEl = document.getElementById("modal-brief");
+    const briefModal = briefEl ? briefEl.closest(".fixed") : null;
+    if (briefEl && briefModal && !briefModal.classList.contains("hidden")) {
+      e.preventDefault();
+      const range = document.createRange();
+      range.selectNodeContents(briefEl);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+  }
+});
+
 init();
