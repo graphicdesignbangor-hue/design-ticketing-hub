@@ -2398,20 +2398,50 @@ document.addEventListener("keydown", (e) => {
 });
 
 
+
+
+
+async function checkFirebaseForceRefresh() {
+  if (!currentUser || typeof FIREBASE_CURSOR_URL === "undefined") return;
+  try {
+    const fbRefreshUrl = FIREBASE_CURSOR_URL.replace("/cursors", "/force_refresh.json");
+    const res = await fetch(fbRefreshUrl + "?t=" + Date.now(), { cache: "no-store" });
+    const data = await res.json();
+    if (!data || !data.ts) return;
+
+    const serverTs = String(data.ts);
+    const lastSeenTs = localStorage.getItem("designhub_last_force_ts");
+
+    if (!lastSeenTs) {
+      localStorage.setItem("designhub_last_force_ts", serverTs);
+      return;
+    }
+
+    if (lastSeenTs !== serverTs) {
+      localStorage.setItem("designhub_last_force_ts", serverTs);
+      showToast("Admin memperbarui sistem! Melakukan Hard Refresh...");
+      setTimeout(() => {
+        window.location.replace(window.location.pathname + "?v=" + Date.now());
+      }, 800);
+    }
+  } catch (e) {}
+}
+setInterval(checkFirebaseForceRefresh, 2500);
+
 const FIREBASE_CURSOR_URL = ["https://", "designhub-cursor-default-rtdb.", "asia-southeast1.", "firebasedatabase.app/cursors"].join("");
 let lastCursorSent = 0;
 
 function getCurrentViewSignature() {
-  if (!document.getElementById("view-request")?.classList.contains("hidden")) return "request";
-  if (!document.getElementById("view-report")?.classList.contains("hidden")) return "report";
-  const isRadar = document.getElementById("radar-btn")?.classList.contains("ring-2") || document.getElementById("radar-btn")?.classList.contains("border-indigo-500");
-  const isUnassigned = document.getElementById("unassigned-btn")?.classList.contains("ring-2") || document.getElementById("unassigned-btn")?.classList.contains("border-indigo-500");
-  const isCompleted = document.getElementById("completed-btn")?.classList.contains("ring-2") || document.getElementById("completed-btn")?.classList.contains("border-indigo-500");
-  const isCanceled = document.getElementById("canceled-btn")?.classList.contains("ring-2") || document.getElementById("canceled-btn")?.classList.contains("border-indigo-500");
-  let tabMode = isRadar ? "RADAR" : isUnassigned ? "UNASSIGNED" : isCompleted ? "COMPLETED" : isCanceled ? "CANCELED" : "ALL";
-  let raw = (document.getElementById("pic-selected-label")?.innerText || "ALL");
-  let cleanPic = raw.replace(/^PIC:s*/i, "").replace(/s*(d+)s*$/, "").replace(/SEMUA PIC/i, "ALL").trim().toUpperCase();
-  return "dashboard|" + tabMode + "|" + cleanPic;
+  if (!document.getElementById("view-request")?.classList.contains("hidden")) return "request|REQUEST";
+  if (!document.getElementById("view-report")?.classList.contains("hidden")) return "report|REPORT";
+  
+  const rawLabel = document.getElementById("pic-selected-label")?.innerText || "Semua PIC";
+  let cleanPic = rawLabel.replace(/^PIC:s*/i, "").replace(/s*(d+)s*$/, "").trim().toUpperCase();
+  if (!cleanPic || cleanPic === "SEMUA PIC") cleanPic = "SEMUA PIC";
+
+  const activeTab = document.querySelector("#radar-btn.border-indigo-500, #unassigned-btn.border-indigo-500, #completed-btn.border-indigo-500, #canceled-btn.border-indigo-500");
+  const tabId = activeTab ? activeTab.id : "all";
+  return "dashboard|" + tabId + "|" + cleanPic;
 }
 
 function getCursorColor(str) {
@@ -2473,6 +2503,7 @@ async function pollLiveCursors() {
     Object.entries(data).forEach(([id, c]) => {
       if (id === mySafeId || !c || !["ADMIN", "DESIGNER"].includes(c.role)) return;
       if (now - (c.updatedAt || 0) > 2500) return;
+      // Hanya tampilkan jika c.sig ada DAN sama persis dengan mySig
       if (!c.sig || c.sig !== mySig) return;
 
       activeIds.add(id);
@@ -2502,33 +2533,4 @@ async function pollLiveCursors() {
 }
 
 setInterval(pollLiveCursors, 250);
-
-
-async function checkFirebaseForceRefresh() {
-  if (!currentUser || typeof FIREBASE_CURSOR_URL === "undefined") return;
-  try {
-    const fbRefreshUrl = FIREBASE_CURSOR_URL.replace("/cursors", "/force_refresh.json");
-    const res = await fetch(fbRefreshUrl + "?t=" + Date.now(), { cache: "no-store" });
-    const data = await res.json();
-    if (!data || !data.ts) return;
-
-    const serverTs = String(data.ts);
-    const lastSeenTs = localStorage.getItem("designhub_last_force_ts");
-
-    if (!lastSeenTs) {
-      localStorage.setItem("designhub_last_force_ts", serverTs);
-      return;
-    }
-
-    if (lastSeenTs !== serverTs) {
-      localStorage.setItem("designhub_last_force_ts", serverTs);
-      showToast("Admin memperbarui sistem! Melakukan Hard Refresh...");
-      setTimeout(() => {
-        window.location.replace(window.location.pathname + "?v=" + Date.now());
-      }, 800);
-    }
-  } catch (e) {}
-}
-setInterval(checkFirebaseForceRefresh, 2500);
-
 init();
