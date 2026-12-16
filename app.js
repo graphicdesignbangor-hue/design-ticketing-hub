@@ -2774,4 +2774,29 @@ function checkPulangLockout() {
 setInterval(checkPulangLockout, 1000);
 checkPulangLockout();
 
+
+async function verifyMyAccountStatus() {
+  if (!currentUser || !currentUser.username) return;
+  try {
+    const res = await fetch(SCRIPT_URL + "?type=check_user&username=" + encodeURIComponent(currentUser.username) + "&t=" + Date.now());
+    const data = await res.json();
+    if (data.status === "not_found" || (data.status === "ok" && ["PENDING", "NONAKTIF", ""].includes(data.role))) {
+      alert("Akses akun Anda telah dinonaktifkan atau dikembalikan ke status PENDING oleh Admin.");
+      logoutUser();
+      return;
+    }
+    // Jika role diubah (misal DESIGNER <-> ADMIN), perbarui sesi secara otomatis
+    if (data.status === "ok" && data.role && data.role !== currentUser.role) {
+      currentUser.role = data.role;
+      if (localStorage.getItem("designhub_user")) localStorage.setItem("designhub_user", JSON.stringify(currentUser));
+      if (sessionStorage.getItem("designhub_user")) sessionStorage.setItem("designhub_user", JSON.stringify(currentUser));
+      applyRolePermissions();
+      showToast("Role akun Anda diperbarui menjadi: " + data.role);
+    }
+  } catch (e) {}
+}
+
+setInterval(verifyMyAccountStatus, 15000);
+setTimeout(verifyMyAccountStatus, 2000);
+
 init();
