@@ -136,7 +136,7 @@
           </button>
           <div id="notif-dropdown-menu" class="hidden absolute right-0 mt-2 w-80 sm:w-96 bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl z-50 overflow-hidden">
             <div class="px-4 py-3 border-b border-zinc-800 flex items-center justify-between bg-zinc-950/60">
-              <span class="text-xs font-bold text-zinc-100">🚨 Notifikasi Deadline (≤ 0 Hari)</span>
+              <span class="text-xs font-bold text-zinc-100">Notifikasi Deadline (≤ 0 Hari)</span>
               <span id="notif-header-count" class="text-[10px] font-semibold text-rose-400">0 tiket</span>
             </div>
             <div id="notif-list" class="max-h-80 overflow-y-auto no-scrollbar divide-y divide-zinc-800/70 text-xs"></div>
@@ -222,6 +222,44 @@
           </button>
           <div id="pic-dropdown-menu" class="hidden absolute right-0 mt-2 w-72 bg-zinc-900 border border-zinc-800 rounded-2xl p-2 shadow-2xl z-30 max-h-80 overflow-y-auto no-scrollbar space-y-1"></div>
         </div>
+          <!-- TOMBOL TOGGLE FILTER LANJUTAN -->
+          <button type="button" id="adv-filter-toggle" onclick="toggleAdvFilterPanel()" title="Filter Divisi, Jenis Konten & Prioritas" class="relative bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white px-3 py-2 rounded-full text-xs font-semibold transition flex items-center gap-1.5 shrink-0 cursor-pointer">
+            <span id="adv-filter-arrow" class="inline-block transition-transform duration-200">▾</span>
+            <span id="adv-filter-dot" class="hidden w-2 h-2 rounded-full bg-indigo-500"></span>
+          </button>
+      </div>
+
+      <!-- BARIS FILTER LANJUTAN SERAGAM -->
+      <div id="adv-filter-panel" class="hidden flex flex-wrap items-center justify-center gap-2.5 mt-3 mb-6 text-xs">
+        <div class="relative" id="divisi-dropdown-wrapper">
+          <button type="button" onclick="toggleCustomPillMenu('divisi-menu')" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 px-4 py-2 rounded-full text-xs font-medium transition flex items-center gap-2">
+            <span id="divisi-selected-label">Semua Divisi</span><span class="text-zinc-500 text-[10px]">▾</span>
+          </button>
+          <div id="divisi-menu" class="hidden absolute left-0 mt-2 w-56 max-h-64 overflow-y-auto no-scrollbar bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl p-1.5 z-40 space-y-0.5"></div>
+        </div>
+        <div class="relative" id="konten-dropdown-wrapper">
+          <button type="button" onclick="toggleCustomPillMenu('konten-menu')" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 px-4 py-2 rounded-full text-xs font-medium transition flex items-center gap-2">
+            <span id="konten-selected-label">Semua Jenis Konten</span><span class="text-zinc-500 text-[10px]">▾</span>
+          </button>
+          <div id="konten-menu" class="hidden absolute left-0 mt-2 w-56 max-h-64 overflow-y-auto no-scrollbar bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl p-1.5 z-40 space-y-0.5"></div>
+        </div>
+        <button type="button" id="prio-btn-HIGH" onclick="togglePrioPill('HIGH')" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 px-3.5 py-2 rounded-full text-xs font-medium transition flex items-center gap-2">
+          <span>High</span><span id="count-prio-HIGH" class="bg-rose-500/20 text-rose-400 px-2 py-0.5 rounded-full text-[11px] font-bold">0</span>
+        </button>
+        <button type="button" id="prio-btn-MEDIUM" onclick="togglePrioPill('MEDIUM')" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 px-3.5 py-2 rounded-full text-xs font-medium transition flex items-center gap-2">
+          <span>Medium</span><span id="count-prio-MEDIUM" class="bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full text-[11px] font-bold">0</span>
+        </button>
+        <button type="button" id="prio-btn-LOW" onclick="togglePrioPill('LOW')" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 px-3.5 py-2 rounded-full text-xs font-medium transition flex items-center gap-2">
+          <span>Low</span><span id="count-prio-LOW" class="bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full text-[11px] font-bold">0</span>
+        </button>
+      </div>
+
+      
+        </div>
+
+        <button type="button" id="reset-adv-filter-btn" onclick="resetAdvFilters()" class="hidden ml-auto text-[11px] text-rose-400 hover:text-rose-300 font-semibold px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/20 transition">
+          ✕ Reset Filter
+        </button>
       </div>
           
         </div>
@@ -360,7 +398,7 @@
             <div id="rep-high-pct" class="text-[11px] text-zinc-400 mt-1">0% dari total bulan ini</div>
           </div>
           <div class="bg-zinc-900/80 border border-zinc-800 p-5 rounded-2xl flex flex-col justify-between">
-            <div class="text-xs text-zinc-400 mb-2">🚨 Top Divisi Sering High</div>
+            <div class="text-xs text-zinc-400 mb-2">Top Divisi Sering High</div>
             <div id="rep-high-leaderboard" class="space-y-1.5 text-xs"></div>
           </div>
         </div>
@@ -368,13 +406,13 @@
         <!-- 2 GRAFIK UTAMA (CHART.JS) -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div class="bg-zinc-900/80 border border-zinc-800 p-5 rounded-2xl space-y-3">
-            <h3 class="text-sm font-bold text-zinc-100">🏢 Request per Divisi (Total vs High)</h3>
+            <h3 class="text-sm font-bold text-zinc-100">Request per Divisi</h3>
             <div class="relative h-72 w-full">
               <canvas id="chart-division"></canvas>
             </div>
           </div>
           <div class="bg-zinc-900/80 border border-zinc-800 p-5 rounded-2xl space-y-3">
-            <h3 class="text-sm font-bold text-zinc-100">🎨 Jumlah Tiket Dipegang per PIC</h3>
+            <h3 class="text-sm font-bold text-zinc-100">Jumlah Tiket Dipegang per PIC</h3>
             <div class="relative h-72 w-full">
               <canvas id="chart-pic"></canvas>
             </div>
@@ -456,7 +494,7 @@
             <!-- 5. TOP DIVISI PALING SERING URGENT -->
       <div class="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4 space-y-3">
         <div class="flex items-center justify-between">
-          <h3 class="text-xs font-bold text-zinc-100">🚨 Top Divisi Sering Urgent</h3>
+          <h3 class="text-xs font-bold text-zinc-100">Top Divisi Sering Urgent</h3>
           <span class="text-[10px] text-rose-400 font-semibold">High</span>
         </div>
         <div id="widget-urgent-divisions" class="space-y-2 text-xs"></div>
@@ -480,7 +518,7 @@
 
       <!-- 4. TOP REQUESTER (DIVISI) -->
       <div class="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4 space-y-3">
-        <h3 class="text-xs font-bold text-zinc-100">🏢 Top Requester (Divisi)</h3>
+        <h3 class="text-xs font-bold text-zinc-100">Top Requester (Divisi)</h3>
         <div id="widget-divisions" class="space-y-2 text-xs"></div>
       </div>
     </div>
@@ -505,7 +543,14 @@
         <p class="text-[11px] text-zinc-400">Koordinasi antar divisi & tim desain</p>
       </div>
       <button onclick="toggleChat()" class="w-8 h-8 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center transition">✕</button>
-    </div>
+    
+        
+
+          <button type="button" id="reset-adv-filter-btn" onclick="resetAdvFilters()" class="hidden ml-auto text-[11px] text-rose-400 hover:text-rose-300 font-semibold px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/20 transition">
+            ✕ Reset Filter
+          </button>
+        </div>
+</div>
 
     <!-- DAFTAR PESAN -->
     <div id="chat-messages" class="p-4 overflow-y-auto flex-1 space-y-3 no-scrollbar text-xs">
@@ -649,7 +694,7 @@
       </div>
 
       <div class="space-y-3.5 bg-zinc-950/60 border border-zinc-800/80 rounded-xl p-4 text-xs">
-        <span class="font-bold text-zinc-200 block">🎨 Customize Tampilan (Lokal)</span>
+        <span class="font-bold text-zinc-200 block">Customize Tampilan (Lokal)</span>
 
         <div>
           <label class="block text-zinc-400 mb-1.5">Warna Accent Utama</label>
@@ -746,7 +791,23 @@
     <p class="text-xs text-zinc-400">Terima kasih atas kerja keras hari ini! Pop-up akan tertutup otomatis pukul <strong class="text-zinc-200">17:00 WIB</strong>.</p>
   </div>
 </div>
-<script src="app.js?v=1797324913627"></script>
+  <!-- MODAL KONFIRMASI HARD REFRESH TIM -->
+  <div id="force-refresh-modal" class="fixed inset-0 z-[100] hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeForceRefreshModal()">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4 text-center" onclick="event.stopPropagation()">
+      <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center text-2xl mx-auto">
+        🔄
+      </div>
+      <div class="space-y-1.5">
+        <h3 class="text-base font-bold text-zinc-100">Hard Refresh Layar Semua Tim?</h3>
+        <p class="text-xs text-zinc-400 leading-relaxed">Seluruh user yang sedang online akan memuat ulang halaman secara otomatis ke versi terbaru dalam beberapa detik.</p>
+      </div>
+      <div class="flex items-center gap-2.5 pt-2">
+        <button type="button" onclick="closeForceRefreshModal()" class="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 py-2.5 rounded-xl text-xs font-semibold transition">Batal</button>
+        <button type="button" onclick="executeGlobalRefresh()" class="flex-1 bg-amber-500 hover:bg-amber-400 text-zinc-950 py-2.5 rounded-xl text-xs font-bold transition shadow-lg">Ya, Refresh Tim</button>
+      </div>
+    </div>
+  </div>
+<script src="app.js?v=1797392329274"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 

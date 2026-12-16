@@ -11,6 +11,88 @@ const DESIGNERS = [
 ];
 
 let allTickets = [];
+
+let advDivisiFilter = "ALL", advKontenFilter = "ALL", advPrioFilter = "ALL";
+function getTicketDivisi(t) {
+  return String(t.divisiPemohon || t.divisi_pemohon || t["Divisi Pemohon"] || t.divisi || t.division || "").trim();
+}
+function getTicketKonten(t) {
+  return String(t.jenisKonten || t.jenis_konten || t["Jenis Konten"] || t.jenis || t.konten || t.kategori || "").trim();
+}
+function getTicketUrgency(t) {
+  return String(t.urgency || t.Urgency || t.prioritas || t.priority || t.urgensi || "").trim().toUpperCase();
+}
+function isTicketActiveOnly(t) {
+  return typeof isTicketInactive === "function" ? !isTicketInactive(t.progress) : true;
+}
+function toggleAdvFilterPanel() {
+  const p = document.getElementById("adv-filter-panel"), a = document.getElementById("adv-filter-arrow");
+  if (p && a) a.style.transform = p.classList.toggle("hidden") ? "rotate(0deg)" : "rotate(180deg)";
+}
+function toggleCustomPillMenu(id) {
+  ["divisi-menu", "konten-menu"].forEach(m => { if (m !== id) document.getElementById(m)?.classList.add("hidden"); });
+  document.getElementById(id)?.classList.toggle("hidden");
+}
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#divisi-dropdown-wrapper")) document.getElementById("divisi-menu")?.classList.add("hidden");
+  if (!e.target.closest("#konten-dropdown-wrapper")) document.getElementById("konten-menu")?.classList.add("hidden");
+});
+function populateAdvFilterOptions() {
+  if (!Array.isArray(allTickets)) return;
+  const pool = allTickets.filter(isTicketActiveOnly);
+  const fillMenu = (type, keyFn, activeVal, lblId, menuId, allText) => {
+    const counts = {};
+    pool.forEach(t => { const v = keyFn(t); if (v && v !== "-") counts[v] = (counts[v] || 0) + 1; });
+    const lbl = document.getElementById(lblId);
+    if (lbl) lbl.innerText = activeVal === "ALL" ? `${allText} (${pool.length})` : `${activeVal} (${counts[activeVal] || 0})`;
+    const menu = document.getElementById(menuId);
+    if (!menu) return;
+    let h = `<button type="button" onclick="selectAdvPill('${type}','ALL')" class="w-full text-left px-3 py-1.5 rounded-xl text-xs ${activeVal === "ALL" ? "bg-indigo-600 text-white font-semibold" : "text-zinc-300 hover:bg-zinc-800"} flex justify-between"><span>${allText}</span><span>${pool.length}</span></button>`;
+    Object.keys(counts).sort().forEach(k => {
+      const esc = k.replace(/'/g, "\\'");
+      h += `<button type="button" onclick="selectAdvPill('${type}','${esc}')" class="w-full text-left px-3 py-1.5 rounded-xl text-xs ${activeVal === k ? "bg-indigo-600 text-white font-semibold" : "text-zinc-300 hover:bg-zinc-800"} flex justify-between gap-2"><span class="truncate">${k}</span><span class="text-zinc-400">${counts[k]}</span></button>`;
+    });
+    menu.innerHTML = h;
+  };
+  fillMenu("divisi", getTicketDivisi, advDivisiFilter, "divisi-selected-label", "divisi-menu", "Semua Divisi");
+  fillMenu("konten", getTicketKonten, advKontenFilter, "konten-selected-label", "konten-menu", "Semua Jenis Konten");
+  let h = 0, m = 0, l = 0;
+  pool.forEach(t => {
+    const p = getTicketUrgency(t);
+    if (p === "HIGH") h++; else if (p === "MEDIUM") m++; else if (p === "LOW") l++;
+  });
+  if (document.getElementById("count-prio-HIGH")) document.getElementById("count-prio-HIGH").innerText = h;
+  if (document.getElementById("count-prio-MEDIUM")) document.getElementById("count-prio-MEDIUM").innerText = m;
+  if (document.getElementById("count-prio-LOW")) document.getElementById("count-prio-LOW").innerText = l;
+}
+function selectAdvPill(type, val) {
+  if (type === "divisi") { advDivisiFilter = val; document.getElementById("divisi-menu")?.classList.add("hidden"); }
+  if (type === "konten") { advKontenFilter = val; document.getElementById("konten-menu")?.classList.add("hidden"); }
+  updateAdvFilterIndicators(); populateAdvFilterOptions();
+  if (typeof renderTickets === "function") renderTickets();
+}
+function togglePrioPill(prio) {
+  advPrioFilter = (advPrioFilter === prio) ? "ALL" : prio;
+  ["HIGH", "MEDIUM", "LOW"].forEach(p => {
+    const b = document.getElementById("prio-btn-" + p);
+    if (b) b.className = (advPrioFilter === p)
+      ? "bg-zinc-800 border border-indigo-500 text-white px-3.5 py-2 rounded-full text-xs font-semibold transition flex items-center gap-2 shadow-lg"
+      : "bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 px-3.5 py-2 rounded-full text-xs font-medium transition flex items-center gap-2";
+  });
+  updateAdvFilterIndicators();
+  if (typeof renderTickets === "function") renderTickets();
+}
+function updateAdvFilterIndicators() {
+  const active = advDivisiFilter !== "ALL" || advKontenFilter !== "ALL" || advPrioFilter !== "ALL";
+  document.getElementById("adv-filter-dot")?.classList.toggle("hidden", !active);
+}
+function matchesAdvFilters(t) {
+  if (advDivisiFilter !== "ALL" && getTicketDivisi(t) !== advDivisiFilter) return false;
+  if (advKontenFilter !== "ALL" && getTicketKonten(t) !== advKontenFilter) return false;
+  if (advPrioFilter !== "ALL" && getTicketUrgency(t) !== advPrioFilter) return false;
+  return true;
+}
+
 let activeFilter = "Semua";
 let searchQuery = "";
 let visibleLimit = 30;
@@ -328,6 +410,7 @@ async function fetchTickets() {
 }
 
 function renderFilters() {
+  populateAdvFilterOptions();
   const m = document.getElementById("pic-dropdown-menu");
   const l = document.getElementById("pic-selected-label");
   const uBtn = document.getElementById("unassigned-btn");
@@ -438,6 +521,7 @@ function renderTickets() {
   } else {
     filtered = activeTickets.filter(t => (t.pic || "").toLowerCase() === activeFilter.toLowerCase());
   }
+  filtered = filtered.filter(matchesAdvFilters);
 
   if (isRadarOnly) {
     filtered = filtered.filter(t => {
@@ -979,8 +1063,8 @@ function renderMonthlyReport() {
   const highLbEl = document.getElementById("rep-high-leaderboard");
   if (highLbEl) {
     highLbEl.innerHTML = "";
-    const sortedHighDivs = Object.entries(divHigh).sort((a, b) => b[1] - a[1]).slice(0, 3);
-    const rankBadges = ["1.", "2.", "3."];
+    const sortedHighDivs = Object.entries(divHigh).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const rankBadges = ["1.", "2.", "3.", "4.", "5."];
     if (sortedHighDivs.length === 0) {
       highLbEl.innerHTML = '<div class="text-zinc-500 py-2">Tidak ada tiket High bulan ini.</div>';
     } else {
@@ -1805,9 +1889,19 @@ imgEl.src = formatBroadcastImgUrl(data.gambar.trim());
   } catch (e) {}
 }
 
-async function triggerGlobalRefresh() {
+function triggerGlobalRefresh() {
   if (!currentUser || currentUser.role !== "ADMIN") return;
-  if (!confirm("Paksa Hard Refresh layar seluruh user yang sedang online sekarang?")) return;
+  document.getElementById("profile-dropdown")?.classList.add("hidden");
+  document.getElementById("force-refresh-modal")?.classList.remove("hidden");
+}
+
+function closeForceRefreshModal() {
+  document.getElementById("force-refresh-modal")?.classList.add("hidden");
+}
+
+async function executeGlobalRefresh() {
+  if (!currentUser || currentUser.role !== "ADMIN") return;
+  closeForceRefreshModal();
 
   const ts = String(Date.now());
   localStorage.setItem("designhub_last_force_ts", ts);
@@ -1819,7 +1913,7 @@ async function triggerGlobalRefresh() {
       method: "PUT",
       body: JSON.stringify({ ts: ts, by: currentUser.nama })
     });
-    showToast("Sinyal terkirim! Seluruh layar tim langsung Hard Refresh dalam < 1 detik.");
+    showToast("Sinyal terkirim! Seluruh layar tim langsung Hard Refresh dalam < 3 detik.");
   } catch (e) {
     showToast("Gagal mengirim sinyal refresh.", "error");
   }
