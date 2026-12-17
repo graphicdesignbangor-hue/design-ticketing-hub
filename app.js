@@ -183,6 +183,7 @@ if (remember) {
   sessionStorage.setItem("designhub_user", JSON.stringify(currentUser));
 }
           applyRolePermissions();
+  if (typeof initRobotGuide === "function") initRobotGuide();
           renderFilters();
           renderTickets();
           showToast("Selamat datang, " + currentUser.nama + "!");
@@ -386,6 +387,7 @@ function switchTab(tab) {
   if (tab === "dashboard") fetchTickets();
   if (tab === "report") initMonthlyReport();
   applyRolePermissions();
+  if (typeof initRobotGuide === "function") initRobotGuide();
 }
 
 async function fetchTickets() {
@@ -2103,6 +2105,7 @@ function handleAvatarUpload(event) {
         sessionStorage.setItem("designhub_user", JSON.stringify(currentUser));
       }
       applyRolePermissions();
+  if (typeof initRobotGuide === "function") initRobotGuide();
       showToast("Menyimpan foto profil...");
 
       try {
@@ -2199,6 +2202,10 @@ async function openUsersModal() {
             <option value="DESIGNER" ${u.role === "DESIGNER" ? "selected" : ""}>DESIGNER</option>
             <option value="ADMIN" ${u.role === "ADMIN" ? "selected" : ""}>ADMIN</option>
           </select>
+        <select onchange="assignUserPicBoard('${u.username}', this.value)" title="Tautkan ke Nama PIC di Board" class="bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-indigo-300 focus:border-indigo-500 focus:outline-none">
+          <option value="">-- PIC Board --</option>
+          ${getAllBoardPicNames().map(p => `<option value="${p}" ${(u.picBoard || "").toUpperCase() === p.toUpperCase() ? "selected" : ""}>${p}</option>`).join("")}
+        </select>
           <button onclick="saveUserRole('${u.username}', this)" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg font-semibold transition">Simpan</button>
         </div>
       `;
@@ -2475,6 +2482,7 @@ async function checkAppUpdate() {
 setInterval(checkAppUpdate, 30000);
 
 applyRolePermissions();
+  if (typeof initRobotGuide === "function") initRobotGuide();
 
 document.addEventListener("keydown", (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") {
@@ -2780,17 +2788,24 @@ async function verifyMyAccountStatus() {
   try {
     const res = await fetch(SCRIPT_URL + "?type=check_user&username=" + encodeURIComponent(currentUser.username) + "&t=" + Date.now());
     const data = await res.json();
-    if (data.status === "not_found" || (data.status === "ok" && ["PENDING", "NONAKTIF", ""].includes(data.role))) {
+    if (data.status === "ok" && ["PENDING", "NONAKTIF"].includes(data.role)) {
       alert("Akses akun Anda telah dinonaktifkan atau dikembalikan ke status PENDING oleh Admin.");
       logoutUser();
       return;
     }
     // Jika role diubah (misal DESIGNER <-> ADMIN), perbarui sesi secara otomatis
+    if (data.status === "ok" && typeof data.picBoard === "string" && data.picBoard !== (currentUser.picBoard || "")) {
+      currentUser.picBoard = data.picBoard;
+      if (localStorage.getItem("designhub_user")) localStorage.setItem("designhub_user", JSON.stringify(currentUser));
+      if (sessionStorage.getItem("designhub_user")) sessionStorage.setItem("designhub_user", JSON.stringify(currentUser));
+      if (typeof initRobotGuide === "function") initRobotGuide();
+    }
     if (data.status === "ok" && data.role && data.role !== currentUser.role) {
       currentUser.role = data.role;
       if (localStorage.getItem("designhub_user")) localStorage.setItem("designhub_user", JSON.stringify(currentUser));
       if (sessionStorage.getItem("designhub_user")) sessionStorage.setItem("designhub_user", JSON.stringify(currentUser));
       applyRolePermissions();
+  if (typeof initRobotGuide === "function") initRobotGuide();
       showToast("Role akun Anda diperbarui menjadi: " + data.role);
     }
   } catch (e) {}
@@ -2798,5 +2813,752 @@ async function verifyMyAccountStatus() {
 
 setInterval(verifyMyAccountStatus, 15000);
 setTimeout(verifyMyAccountStatus, 2000);
+
+
+const folderPreviewCache = {};
+
+function resolvePreviewTarget(rawUrl) {
+  if (!rawUrl) return null;
+  const u = rawUrl.trim();
+  const folderMatch = u.match(/drive\.google\.com\/(?:drive\/(?:u\/\d+\/)?folders\/)([a-zA-Z0-9_-]+)/);
+  if (folderMatch && folderMatch[1]) {
+    return { type: "folder", folderId: folderMatch[1] };
+  }
+  const fileMatch = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([a-zA-Z0-9_-]+)/);
+  if (fileMatch && fileMatch[1]) {
+    return { type: "image", url: ["https://drive.", "https://google.com", fileMatch[1], "&sz=w600"].join("") };
+  }
+  if (/\.(jpe?g|png|webp|gif|svg)(\?.*)?$/i.test(u) || u.startsWith("data:image")) {
+    return { type: "image", url: u };
+  }
+  return { type: "web" };
+}
+
+let activeHoverAnchor = null;
+
+document.addEventListener("mouseover", async (e) => {
+  const anchor = e.target.closest("a[href]");
+  if (!anchor) return;
+  const label = (anchor.innerText || "").trim();
+  if (!/Asset Foto|Referensi/i.test(label)) return;
+
+  const href = anchor.getAttribute("href");
+  if (!href || href === "#" || href.startsWith("javascript")) return;
+
+  activeHoverAnchor = anchor;
+  const card = document.getElementById("link-hover-preview");
+  const img = document.getElementById("link-hover-img");
+  const spinner = document.getElementById("link-hover-spinner");
+  const fallback = document.getElementById("link-hover-fallback");
+  const fbTitle = document.getElementById("link-hover-fallback-title");
+  if (!card || !img || !spinner || !fallback) return;
+
+  img.classList.add("hidden");
+  fallback.classList.add("hidden");
+  spinner.innerText = "Mengintip isi link...";
+  spinner.classList.remove("hidden");
+  card.classList.remove("hidden");
+
+  const rect = anchor.getBoundingClientRect();
+  card.style.top = (rect.top > 230 ? rect.top - 215 : rect.bottom + 8) + "px";
+  card.style.left = Math.min(Math.max(12, rect.left), window.innerWidth - 280) + "px";
+
+  const target = resolvePreviewTarget(href);
+
+  // 1. Jika Folder Google Drive -> minta thumbnail foto pertama via Apps Script
+  if (target && target.type === "folder") {
+    const fId = target.folderId;
+    if (!folderPreviewCache[fId]) {
+      try {
+        const res = await fetch(SCRIPT_URL + "?type=folder_preview&folderId=" + encodeURIComponent(fId));
+        folderPreviewCache[fId] = await res.json();
+      } catch (err) {
+        folderPreviewCache[fId] = { status: "error" };
+      }
+    }
+    if (activeHoverAnchor !== anchor) return;
+    const info = folderPreviewCache[fId];
+    if (info && info.status === "ok" && info.thumb) {
+      spinner.classList.add("hidden");
+      img.onload = () => {
+        if (activeHoverAnchor !== anchor) return;
+        img.classList.remove("hidden");
+        const h = card.offsetHeight || 190;
+        card.style.top = (rect.top > h + 16 ? rect.top - h - 8 : rect.bottom + 8) + "px";
+      };
+      img.src = info.thumb;
+      return;
+    } else {
+      spinner.classList.add("hidden");
+      if (fbTitle) fbTitle.innerText = (info && info.folderName) ? `📁 ${info.folderName} (${info.total || 0} file)` : "📁 Folder Google Drive (Privat)";
+      fallback.classList.remove("hidden");
+      card.style.top = (rect.top > 85 ? rect.top - 68 : rect.bottom + 8) + "px";
+      return;
+    }
+  }
+
+  // 2. Jika Tautan Web Biasa
+  if (!target || target.type !== "image") {
+    spinner.classList.add("hidden");
+    if (fbTitle) fbTitle.innerText = "🔗 Tautan Referensi Web";
+    fallback.classList.remove("hidden");
+    card.style.top = (rect.top > 85 ? rect.top - 68 : rect.bottom + 8) + "px";
+    return;
+  }
+
+  // 3. Jika File Gambar Langsung
+  img.onload = () => {
+    if (activeHoverAnchor !== anchor) return;
+    spinner.classList.add("hidden");
+    img.classList.remove("hidden");
+    const h = card.offsetHeight || 190;
+    card.style.top = (rect.top > h + 16 ? rect.top - h - 8 : rect.bottom + 8) + "px";
+  };
+  img.onerror = () => {
+    if (activeHoverAnchor !== anchor) return;
+    spinner.classList.add("hidden");
+    if (fbTitle) fbTitle.innerText = "🔒 File Drive Privat / Link Web";
+    fallback.classList.remove("hidden");
+  };
+  img.src = target.url;
+});
+
+document.addEventListener("mouseout", (e) => {
+  if (!activeHoverAnchor) return;
+  const related = e.relatedTarget;
+  if (related && activeHoverAnchor.contains(related)) return;
+  if (e.target.closest("a[href]") === activeHoverAnchor) {
+    activeHoverAnchor = null;
+    document.getElementById("link-hover-preview")?.classList.add("hidden");
+  }
+});
+
+
+function initRobotGuide() {
+  const widget = document.getElementById("ai-guide-widget");
+  const textEl = document.getElementById("ai-guide-text");
+  const actionsEl = document.getElementById("ai-guide-actions");
+  const bubbleEl = document.getElementById("ai-guide-bubble");
+  if (!widget || !textEl || !actionsEl) return;
+
+  if (!currentUser) {
+    widget.classList.add("hidden");
+    return;
+  }
+
+  const hour = new Date().getHours();
+  const greeting = hour < 11 ? "Selamat pagi" : hour < 15 ? "Selamat siang" : hour < 18 ? "Selamat sore" : "Selamat malam";
+  const displayName = currentUser.nama || currentUser.username || "User";
+  const myPic = (currentUser.picBoard || currentUser.nama || "").trim().toUpperCase();
+  const todayStr = new Date().toLocaleDateString("id-ID");
+
+  let briefingNote = "ada yang bisa dibantu hari ini? 👋";
+
+  if ((currentUser.role === "DESIGNER" || currentUser.role === "ADMIN") && Array.isArray(allTickets) && myPic) {
+    const myActive = allTickets.filter(t => {
+      const inactive = typeof isTicketInactive === "function" ? isTicketInactive(t.progress) : false;
+      return !inactive && String(t.pic || "").trim().toUpperCase() === myPic;
+    });
+    const highCount = myActive.filter(t => String(t.urgency || t.prioritas || "").trim().toUpperCase() === "HIGH").length;
+    const revCount = myActive.filter(t => /revisi/i.test(String(t.progress || ""))).length;
+    const dlTodayCount = myActive.filter(t => {
+      const dl = String(t.deadline || "");
+      return dl && (dl.includes(todayStr.split(" ")[0]) || /hari ini|today|0 hari/i.test(String(t.sisa_hari || "")));
+    }).length;
+
+    if (myActive.length > 0) {
+      let highlights = [];
+      if (highCount > 0) highlights.push(`<strong class="text-rose-400">${highCount} High</strong>`);
+      if (revCount > 0) highlights.push(`<strong class="text-amber-300">${revCount} Revisi</strong>`);
+      if (dlTodayCount > 0) highlights.push(`<strong class="text-sky-400">${dlTodayCount} DL hari ini</strong>`);
+      const detailStr = highlights.length > 0 ? ` (${highlights.join(", ")})` : "";
+      briefingNote = `hari ini kamu pegang <strong class="text-amber-400">${myActive.length} tiket aktif</strong>${detailStr}. Fokus mana dulu nih? 🚀`;
+    } else {
+      briefingNote = `antrean aktifmu lagi kosong nih. Siap bantu tiket tim lainnya? ✨`;
+    }
+  } else if (currentUser.role === "REQUESTER" && Array.isArray(allTickets)) {
+    const myReqs = allTickets.filter(t => String(t.email || t.pemohon || "").toLowerCase().includes(displayName.toLowerCase()));
+    const activeReqs = myReqs.filter(t => !(typeof isTicketInactive === "function" ? isTicketInactive(t.progress) : false));
+    if (activeReqs.length > 0) {
+      briefingNote = `saat ini ada <strong class="text-indigo-400">${activeReqs.length} request desainmu</strong> yang sedang diproses tim. Ada yang mau diajukan lagi? 🎨`;
+    }
+  }
+
+  textEl.innerHTML = `${greeting} <strong class="text-indigo-400">${displayName}</strong>, ${briefingNote}`;
+
+  let buttons = [];
+  if (currentUser.role === "ADMIN" || currentUser.role === "DESIGNER") {
+    const targetPic = (currentUser.picBoard || "").trim();
+    if (targetPic) {
+      buttons.push({
+        label: `🎯 Tiket ${targetPic}`,
+        action: () => {
+          if (typeof selectPicFilter === "function") selectPicFilter(targetPic);
+          else {
+            const opt = Array.from(document.querySelectorAll("#pic-menu button, #pic-dropdown-menu button")).find(b => b.innerText.toUpperCase().includes(targetPic.toUpperCase()));
+            if (opt) opt.click();
+          }
+          toggleRobotBubble(false);
+        }
+      });
+    }
+    buttons.push(
+      { label: "🔥 Cek Urgent", action: () => { document.getElementById("radar-btn")?.click(); toggleRobotBubble(false); } },
+      { label: "📊 Reportku", action: () => { showRobotPersonalReport(); } },
+      { label: "Template Brief", action: () => { openRobotBriefHelper(); } },
+      { label: "🧭 Panduan", action: () => { startOnboardingTour(); } }
+    );
+  } else {
+    buttons = [
+      { label: "➕ Request Desain", action: () => { const btn = Array.from(document.querySelectorAll("nav button, header button")).find(b => /request|form/i.test(b.innerText)); if (btn) btn.click(); toggleRobotBubble(false); } },
+      { label: "💬 Tanya Tim", action: () => { if (typeof toggleChatDrawer === "function") toggleChatDrawer(); toggleRobotBubble(false); } },
+      { label: "Template Brief", action: () => { openRobotBriefHelper(); } },
+      { label: "🧭 Panduan", action: () => { startOnboardingTour(); } }
+    ];
+  }
+
+  actionsEl.innerHTML = "";
+  buttons.forEach(b => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "bg-zinc-800 hover:bg-indigo-600 text-zinc-200 hover:text-white px-2.5 py-1 rounded-lg text-[10px] font-semibold transition border border-zinc-700/80";
+    btn.innerText = b.label;
+    btn.onclick = b.action;
+    actionsEl.appendChild(btn);
+  });
+
+  widget.classList.remove("hidden");
+  if (bubbleEl) bubbleEl.classList.remove("hidden");
+  if (typeof window.restoreRobotPosition === "function") window.restoreRobotPosition();
+  const tourKey = "designhub_tour_done_" + currentUser.username;
+  if (!localStorage.getItem(tourKey) && !window.__tourAutoStarted) {
+    window.__tourAutoStarted = true;
+    setTimeout(() => startOnboardingTour(), 1400);
+  }
+}
+
+function toggleRobotBubble(forceState) {
+  if (window.__robotJustDragged) return;
+  const bubble = document.getElementById("ai-guide-bubble");
+  if (!bubble) return;
+  if (typeof forceState === "boolean") {
+    bubble.classList.toggle("hidden", !forceState);
+  } else {
+    bubble.classList.toggle("hidden");
+  }
+  if (!bubble.classList.contains("hidden") && typeof window.positionRobotBubble === "function") {
+    window.positionRobotBubble();
+  }
+}
+
+setTimeout(initRobotGuide, 800);
+
+
+
+
+function getAllBoardPicNames() {
+  const set = new Set();
+  if (Array.isArray(allTickets)) {
+    allTickets.forEach(t => {
+      const p = String(t.pic || "").trim();
+      if (p && p !== "-" && !/belum/i.test(p)) set.add(p);
+    });
+  }
+  return Array.from(set).sort();
+}
+
+async function assignUserPicBoard(username, picBoardVal) {
+  showToast("Menyimpan tautan PIC Board...");
+  try {
+    await fetch(SCRIPT_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "update_pic_board",
+        username: username,
+        picBoard: picBoardVal
+      })
+    });
+    if (currentUser && currentUser.username === username) {
+      currentUser.picBoard = picBoardVal;
+      if (localStorage.getItem("designhub_user")) localStorage.setItem("designhub_user", JSON.stringify(currentUser));
+      if (sessionStorage.getItem("designhub_user")) sessionStorage.setItem("designhub_user", JSON.stringify(currentUser));
+      if (typeof initRobotGuide === "function") initRobotGuide();
+    }
+    showToast("PIC Board untuk " + username + " berhasil ditautkan ke: " + (picBoardVal || "Tidak ada"));
+  } catch (e) {
+    showToast("Gagal menyimpan PIC Board.", "error");
+  }
+}
+
+
+function showRobotPersonalReport() {
+  const box = document.getElementById("robot-personal-report");
+  if (!box || !currentUser) return;
+
+  const targetPic = (currentUser.picBoard || currentUser.nama || "").trim().toUpperCase();
+  if (!targetPic || !Array.isArray(allTickets)) {
+    box.innerHTML = '<div class="text-zinc-400">Akun belum ditautkan ke PIC Board.</div>';
+    box.classList.remove("hidden");
+    return;
+  }
+
+  const now = new Date();
+  const curMonth = now.getMonth();
+  const curYear = now.getFullYear();
+  const todayStr = now.toLocaleDateString("id-ID");
+
+  let doneToday = 0;
+  let doneMonth = 0;
+  let activeNow = 0;
+
+  allTickets.forEach(t => {
+    if (String(t.pic || "").trim().toUpperCase() !== targetPic) return;
+    const prog = String(t.progress || "").toLowerCase();
+    const isDone = prog.includes("selesai") || prog.includes("done");
+    const isCanceled = prog.includes("cancel") || prog.includes("batal");
+
+    if (!isDone && !isCanceled) {
+      activeNow++;
+      return;
+    }
+
+    if (isDone) {
+      // Cek tanggal selesai / timestamp tiket
+      const rawDate = t.tglSelesai || t.updatedAt || t.timestamp || t.deadline || "";
+      const d = rawDate ? new Date(rawDate) : null;
+      if (d && !isNaN(d.getTime())) {
+        if (d.getMonth() === curMonth && d.getFullYear() === curYear) doneMonth++;
+        if (d.toLocaleDateString("id-ID") === todayStr) doneToday++;
+      } else {
+        // Fallback jika format tanggal string DD/MM/YYYY
+        const strD = String(rawDate);
+        const mPad = String(curMonth + 1).padStart(2, "0");
+        if (strD.includes(`/${mPad}/${curYear}`) || strD.includes(`-${mPad}-`)) doneMonth++;
+        if (strD.startsWith(todayStr.split(" ")[0])) doneToday++;
+      }
+    }
+  });
+
+  box.innerHTML = `
+    <div class="flex items-center justify-between border-b border-zinc-800 pb-1 mb-1">
+      <span class="font-bold text-indigo-400">📊 Capaian ${targetPic}</span>
+      <button type="button" onclick="document.getElementById('robot-personal-report').classList.add('hidden')" class="text-zinc-500 hover:text-zinc-300 text-[10px]">Tutup</button>
+    </div>
+    <div class="flex justify-between text-zinc-300">
+      <span>Selesai Hari Ini:</span>
+      <strong class="text-emerald-400">${doneToday} tiket</strong>
+    </div>
+    <div class="flex justify-between text-zinc-300">
+      <span>Selesai Bulan Ini:</span>
+      <strong class="text-indigo-300">${doneMonth} tiket</strong>
+    </div>
+    <div class="flex justify-between text-zinc-400 pt-0.5 border-t border-zinc-800/70">
+      <span>Antrean Aktif:</span>
+      <strong class="text-amber-400">${activeNow} tiket</strong>
+    </div>
+  `;
+  box.classList.remove("hidden");
+}
+
+
+let currentTourSteps = [];
+let currentTourIndex = 0;
+
+function getTourStepsByRole(role) {
+  if (role === "ADMIN" || role === "DESIGNER") {
+    return [
+      {
+        selector: "#radar-btn",
+        title: "🔥 Deadline Radar & Filter Cepat",
+        desc: "Gunakan tombol ini untuk melihat tiket paling mendesak, atau klik tombol panah ▾ di kanan PIC untuk menyaring Divisi, Jenis Konten, dan Prioritas."
+      },
+      {
+        selector: "#tickets-grid, #ticket-list, main",
+        title: "🖼️ Kartu Tiket & Intip Asset Foto",
+        desc: "Arahkan kursor (hover) ke tombol Asset Foto ↗ untuk mengintip foto di dalam folder Drive, atau klik kartu tiket lalu tekan Cmd+A untuk menyalin brief secara instan."
+      },
+      {
+        selector: "CHAT_BUTTON_DYNAMIC",
+        title: "💬 Live Chat & Tim Online",
+        desc: "Klik tab CHAT di sisi kiri untuk koordinasi cepat, kirim stiker, atau screenshot revisi. Avatar di bawahnya menampilkan tim yang sedang online."
+      },
+      {
+        selector: "#ai-guide-widget",
+        title: "🤖 Asisten Kerja Pribadimu",
+        desc: "Klik robot di pojok kanan bawah kapan saja untuk mengecek ringkasan tiket aktifmu (Reportku) atau mengulangi panduan ini."
+      }
+    ];
+  }
+  return [
+    {
+      selector: "nav, header",
+      title: "➕ Ajukan & Pantau Request Desain",
+      desc: "Gunakan menu di bagian atas untuk membuat pengajuan desain baru atau memantau progres tiket yang sedang dikerjakan tim desain."
+    },
+    {
+      selector: "#tickets-grid, #ticket-list, main",
+      title: "🔗 Penting: Link Google Drive Publik",
+      desc: "Pastikan folder Asset Foto dan Referensi disetel ke \"Anyone with the link\" agar desainer bisa langsung melihat pratinjau fotonya tanpa kendala izin."
+    },
+    {
+      selector: "CHAT_BUTTON_DYNAMIC",
+      title: "💬 Komunikasi Cepat dengan Desainer",
+      desc: "Gunakan panel CHAT di sisi kiri jika ada catatan tambahan mendadak atau koordinasi revisi dengan tim desain."
+    }
+  ];
+}
+
+function startOnboardingTour() {
+  if (!currentUser) return;
+  toggleRobotBubble(false);
+  currentTourSteps = getTourStepsByRole(currentUser.role);
+  currentTourIndex = 0;
+  renderTourStep();
+}
+
+function renderTourStep() {
+  document.querySelectorAll(".tour-spotlight-target").forEach(el => el.classList.remove("tour-spotlight-target"));
+  const card = document.getElementById("onboarding-tour-card");
+  if (!card || currentTourSteps.length === 0) return;
+
+  const step = currentTourSteps[currentTourIndex];
+  document.getElementById("tour-step-badge").innerText = `Langkah ${currentTourIndex + 1} / ${currentTourSteps.length}`;
+  document.getElementById("tour-step-title").innerText = step.title;
+  document.getElementById("tour-step-desc").innerText = step.desc;
+
+  const prevBtn = document.getElementById("tour-prev-btn");
+  const nextBtn = document.getElementById("tour-next-btn");
+  if (prevBtn) prevBtn.style.visibility = currentTourIndex === 0 ? "hidden" : "visible";
+  if (nextBtn) nextBtn.innerText = currentTourIndex === currentTourSteps.length - 1 ? "Selesai ✓" : "Lanjut →";
+
+  let targetEl = null;
+  if (step.selector === "CHAT_BUTTON_DYNAMIC") {
+    targetEl = Array.from(document.querySelectorAll("button, div")).find(el => {
+      const txt = (el.innerText || "").replace(/\s+/g, "").toUpperCase();
+      const r = el.getBoundingClientRect();
+      return txt === "CHAT" && r.width > 0 && r.left < 60;
+    });
+    if (!targetEl) targetEl = document.getElementById("online-users-dock");
+    if (targetEl) targetEl.style.position = "fixed";
+  } else {
+    if (window.__tourOpenedChat && typeof toggleChatDrawer === "function" && !document.getElementById("chat-drawer")?.classList.contains("hidden")) {
+      toggleChatDrawer();
+      window.__tourOpenedChat = false;
+    }
+    targetEl = document.querySelector(step.selector);
+  }
+  if (targetEl) {
+    targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    targetEl.classList.add("tour-spotlight-target");
+  }
+  card.classList.remove("hidden");
+}
+
+function nextTourStep() {
+  if (currentTourIndex < currentTourSteps.length - 1) {
+    currentTourIndex++;
+    renderTourStep();
+  } else {
+    endOnboardingTour(true);
+  }
+}
+
+function prevTourStep() {
+  if (currentTourIndex > 0) {
+    currentTourIndex--;
+    renderTourStep();
+  }
+}
+
+function endOnboardingTour(markSeen) {
+  if (window.__tourOpenedChat && typeof toggleChatDrawer === "function" && !document.getElementById("chat-drawer")?.classList.contains("hidden")) {
+    toggleChatDrawer();
+    window.__tourOpenedChat = false;
+  }
+  document.querySelectorAll(".tour-spotlight-target").forEach(el => el.classList.remove("tour-spotlight-target"));
+  document.getElementById("onboarding-tour-card")?.classList.add("hidden");
+  if (markSeen && currentUser) {
+    localStorage.setItem("designhub_tour_done_" + currentUser.username, "1");
+    showToast("Panduan selesai! Klik ikon robot kapan saja jika ingin mengulanginya.");
+  }
+}
+
+
+let lastSmartNudgeSignature = "";
+
+function runRobotSmartNudge() {
+  const widget = document.getElementById("ai-guide-widget");
+  const nudgeBox = document.getElementById("robot-smart-nudge");
+  const bubbleEl = document.getElementById("ai-guide-bubble");
+  if (!widget || !nudgeBox || !currentUser || !Array.isArray(allTickets)) return;
+
+  const myPic = (currentUser.picBoard || currentUser.nama || "").trim().toUpperCase();
+  const displayName = (currentUser.nama || "").trim().toLowerCase();
+
+  let myTickets = [];
+  if (currentUser.role === "DESIGNER" || currentUser.role === "ADMIN") {
+    if (!myPic) return;
+    myTickets = allTickets.filter(t => {
+      const inactive = typeof isTicketInactive === "function" ? isTicketInactive(t.progress) : false;
+      return !inactive && String(t.pic || "").trim().toUpperCase() === myPic;
+    });
+  } else {
+    myTickets = allTickets.filter(t => {
+      const inactive = typeof isTicketInactive === "function" ? isTicketInactive(t.progress) : false;
+      return !inactive && String(t.email || t.pemohon || "").toLowerCase().includes(displayName);
+    });
+  }
+
+  const revTickets = myTickets.filter(t => /revisi/i.test(String(t.progress || "")));
+  const urgentDlTickets = myTickets.filter(t => {
+    const sh = String(t.sisa_hari || "").toLowerCase();
+    return /hari ini|today|0 hari|telat|overdue|-/.test(sh);
+  });
+
+  const robotBtn = widget.querySelector("button[onclick*='toggleRobotBubble']");
+  const robotDot = robotBtn ? robotBtn.querySelector("span") : null;
+  const robotEyes = widget.querySelectorAll(".robot-eye-anim");
+  const headRect = widget.querySelector("svg rect[x='14']");
+  const bodyPath = widget.querySelector("svg path[d^='M22']");
+  const mouthPath = widget.querySelector("svg path[d^='M28']");
+  const antennaDot = widget.querySelector("svg circle[cx='32']");
+
+  if (revTickets.length === 0 && urgentDlTickets.length === 0) {
+    nudgeBox.classList.add("hidden");
+    if (robotBtn) {
+      robotBtn.classList.remove("robot-angry-anim", "robot-fire-ring", "from-red-600", "to-orange-500");
+      document.getElementById("robot-fire-layer")?.classList.add("hidden");
+      document.getElementById("robot-angry-brows")?.classList.add("hidden");
+      robotBtn.classList.add("robot-float-anim", "from-indigo-600", "to-violet-500");
+    }
+    if (robotDot) robotDot.className = "absolute top-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-400 ring-2 ring-zinc-950";
+    robotEyes.forEach(eye => eye.setAttribute("fill", "#38bdf8"));
+    if (headRect) { headRect.setAttribute("fill", "#18181b"); headRect.setAttribute("stroke", "#818cf8"); }
+    if (bodyPath) bodyPath.setAttribute("fill", "#4f46e5");
+    if (mouthPath) { mouthPath.setAttribute("d", "M28 32 Q32 35 36 32"); mouthPath.setAttribute("stroke", "#34d399"); }
+    if (antennaDot) antennaDot.setAttribute("fill", "#34d399");
+    return;
+  }
+
+  // MODE KEBAKARAN EMOSI (MERAH MENYALA + GETAR PANIK)
+  if (robotBtn) {
+    robotBtn.classList.remove("robot-float-anim", "from-indigo-600", "to-violet-500", "from-rose-600", "to-amber-500");
+    robotBtn.classList.add("robot-angry-anim", "robot-fire-ring", "from-red-600", "to-orange-500");
+    document.getElementById("robot-fire-layer")?.classList.remove("hidden");
+    document.getElementById("robot-angry-brows")?.classList.remove("hidden");
+  }
+  if (robotDot) robotDot.className = "absolute top-0 right-0 w-3.5 h-3.5 rounded-full bg-red-500 ring-2 ring-zinc-950 animate-ping";
+  robotEyes.forEach(eye => eye.setAttribute("fill", "#ef4444"));
+  if (headRect) { headRect.setAttribute("fill", "#450a0a"); headRect.setAttribute("stroke", "#ef4444"); }
+  if (bodyPath) bodyPath.setAttribute("fill", "#dc2626");
+  if (mouthPath) { mouthPath.setAttribute("d", "M27 33 Q32 29 37 33"); mouthPath.setAttribute("stroke", "#fbbf24"); }
+  if (antennaDot) antennaDot.setAttribute("fill", "#ef4444");
+
+  let shoutParts = [];
+  if (urgentDlTickets.length > 0) {
+    const sample = urgentDlTickets[0];
+    const code = sample.ticket_id || sample.noTiket || "-";
+    const title = sample.kebutuhan || sample.judul || "Desain";
+    const extra = urgentDlTickets.length > 1 ? ` (+ ${urgentDlTickets.length - 1} tiket lainnya)` : "";
+    shoutParts.push(`<div>🔥 <strong>WOY ADA DEADLINE!</strong> Ini tiket <span class="text-amber-300 font-bold">${code} (${title})</span>${extra} udah mepet, cepet kelarin!!</div>`);
+  }
+  if (revTickets.length > 0) {
+    const sampleRev = revTickets[0];
+    const codeRev = sampleRev.ticket_id || sampleRev.noTiket || "-";
+    const titleRev = sampleRev.kebutuhan || sampleRev.judul || "Desain";
+    const extraRev = revTickets.length > 1 ? ` (+ ${revTickets.length - 1} lainnya)` : "";
+    shoutParts.push(`<div>💢 <strong>ADA REVISI WOY!</strong> Tiket <span class="text-rose-300 font-bold">${codeRev} (${titleRev})</span>${extraRev} minta dibenerin sekarang!</div>`);
+  }
+
+  nudgeBox.className = "bg-red-950/90 border border-red-500 rounded-xl p-2.5 text-[11px] space-y-1.5 shadow-lg shadow-red-950/50";
+  nudgeBox.innerHTML = `
+    <div class="font-black text-red-400 tracking-wide uppercase flex items-center gap-1">
+      <span>🚨 MODE DARURAT DEADLINE</span>
+    </div>
+    <div class="text-zinc-100 leading-relaxed space-y-1">${shoutParts.join("")}</div>
+  `;
+  nudgeBox.classList.remove("hidden");
+
+  const sig = revTickets.length + "|" + urgentDlTickets.length;
+  if (sig !== lastSmartNudgeSignature) {
+    lastSmartNudgeSignature = sig;
+    if (bubbleEl) {
+      bubbleEl.classList.remove("hidden");
+      if (typeof window.positionRobotBubble === "function") window.positionRobotBubble();
+    }
+  }
+}
+
+setInterval(runRobotSmartNudge, 10000);
+setTimeout(runRobotSmartNudge, 2500);
+
+
+function openRobotBriefHelper() {
+  const reqTab = Array.from(document.querySelectorAll("nav button, header button")).find(b => /request|form/i.test(b.innerText));
+  if (reqTab) reqTab.click();
+  document.getElementById("robot-brief-helper")?.classList.remove("hidden");
+}
+
+function applyRobotBriefTemplate(type) {
+  const templates = {
+    feeds: "UKURAN: 1080 x 1350 px (4:5) / Slide ...\nHEADLINE UTAMA: ...\nSUB-HEADLINE: ...\nISI COPYWRITING:\n- Poin 1: ...\n- Poin 2: ...\nCALL TO ACTION (CTA): ...\nNUANSA WARNA / REFERENSI: ...",
+    story: "UKURAN: 1080 x 1920 px (9:16)\nHEADLINE SINGKAT: ...\nTEKS PENDUKUNG: ...\nCTA / LINK STICKER: ...\nCATATAN KHUSUS: ...",
+    banner: "UKURAN CETAK: ... x ... cm (Resolusi Tinggi)\nNAMA EVENT / PROGRAM: ...\nTANGGAL & LOKASI: ...\nLOGO YANG WAJIB MASUK: ...\nINFORMASI TAMBAHAN: ...",
+    promo: "NAMA MENU / PAKET PROMO: ...\nHARGA PROMO & HARGA CORET: ...\nPERIODE BERLAKU: ...\nSYARAT & KETENTUAN SINGKAT: ...\nOUTLET BERLAKU: ..."
+  };
+
+  const reqTab = Array.from(document.querySelectorAll("nav button, header button")).find(b => /request|form/i.test(b.innerText));
+  if (reqTab) reqTab.click();
+
+  setTimeout(() => {
+    const formContainer = document.getElementById("view-form") || document.querySelector("form");
+    const textarea = formContainer ? formContainer.querySelector("textarea") : document.querySelector("textarea");
+    if (!textarea) {
+      showToast("Buka tab + Request Desain terlebih dahulu.", "error");
+      return;
+    }
+    if (textarea.value.trim() && !confirm("Timpa teks brief yang sudah ada dengan template ini?")) return;
+    textarea.value = templates[type] || "";
+    textarea.focus();
+    document.getElementById("robot-brief-helper")?.classList.add("hidden");
+    toggleRobotBubble(false);
+    showToast("Template brief berhasil diisikan! Silakan lengkapi bagian titik-titik.");
+  }, 150);
+}
+
+
+
+
+
+
+(function initGlobalRobotDrag() {
+  if (window.__globalRobotDragInstalled) return;
+  window.__globalRobotDragInstalled = true;
+
+  let dragging = false;
+  let moved = false;
+  let sx = 0, sy = 0, ox = 0, oy = 0;
+
+  window.positionRobotBubble = function() {
+    const widget = document.getElementById("ai-guide-widget");
+    const bubble = document.getElementById("ai-guide-bubble");
+    if (!widget || !bubble || bubble.classList.contains("hidden")) return;
+
+    const r = widget.getBoundingClientRect();
+    const bW = 275;
+    const bH = bubble.offsetHeight || 220;
+    const pad = 14;
+
+    // Posisi horizontal bubble: jika robot di sisi kiri -> bubble di kanan robot; jika di kanan -> bubble di kiri robot
+    let bLeft = (r.left < window.innerWidth / 2) ? (r.right + 12) : (r.left - bW - 12);
+    bLeft = Math.min(Math.max(pad, bLeft), Math.max(pad, window.innerWidth - bW - pad));
+
+    // Posisi vertikal bubble: sejajarkan bagian bawah bubble dengan robot, atau dorong turun jika mentok atas
+    let bTop = r.bottom - bH;
+    if (bTop < pad) bTop = Math.min(r.top, Math.max(pad, window.innerHeight - bH - pad));
+    if (bTop + bH > window.innerHeight - pad) bTop = Math.max(pad, window.innerHeight - bH - pad);
+
+    bubble.style.left = Math.round(bLeft) + "px";
+    bubble.style.top = Math.round(bTop) + "px";
+  };
+
+  function snapToEdge(widget, rawX, rawY, animate) {
+    const margin = 18;
+    const size = 56;
+    const maxY = Math.max(margin, window.innerHeight - size - margin);
+    const clampedY = Math.min(Math.max(margin, rawY), maxY);
+
+    const centerX = rawX + (size / 2);
+    const snappedX = (centerX < window.innerWidth / 2)
+      ? margin
+      : Math.max(margin, window.innerWidth - size - margin);
+
+    if (animate) {
+      widget.style.transition = "left 0.25s cubic-bezier(0.22, 1, 0.36, 1), top 0.25s cubic-bezier(0.22, 1, 0.36, 1)";
+      setTimeout(() => {
+        widget.style.transition = "";
+        window.positionRobotBubble();
+      }, 270);
+    }
+
+    widget.style.right = "auto";
+    widget.style.bottom = "auto";
+    widget.style.left = Math.round(snappedX) + "px";
+    widget.style.top = Math.round(clampedY) + "px";
+    window.positionRobotBubble();
+
+    return { left: Math.round(snappedX), top: Math.round(clampedY) };
+  }
+
+  window.restoreRobotPosition = function() {
+    const widget = document.getElementById("ai-guide-widget");
+    if (!widget) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem("designhub_robot_pos") || "null");
+      if (saved && typeof saved.left === "number" && typeof saved.top === "number") {
+        snapToEdge(widget, saved.left, saved.top, false);
+      } else {
+        snapToEdge(widget, window.innerWidth - 74, window.innerHeight - 74, false);
+      }
+    } catch (e) {}
+  };
+
+  document.addEventListener("mousedown", (e) => {
+    const btn = e.target.closest("#ai-guide-widget button[onclick*='toggleRobotBubble']");
+    if (!btn || e.button !== 0) return;
+    const widget = document.getElementById("ai-guide-widget");
+    if (!widget) return;
+    e.preventDefault();
+    const r = widget.getBoundingClientRect();
+    dragging = true;
+    moved = false;
+    sx = e.clientX;
+    sy = e.clientY;
+    ox = r.left;
+    oy = r.top;
+    widget.style.transition = "";
+    btn.style.cursor = "grabbing";
+  });
+
+  document.addEventListener("mousemove", (e) => {
+    if (!dragging) return;
+    const widget = document.getElementById("ai-guide-widget");
+    if (!widget) return;
+    const dx = e.clientX - sx;
+    const dy = e.clientY - sy;
+    if (!moved && Math.hypot(dx, dy) < 4) return;
+    moved = true;
+
+    const maxX = Math.max(8, window.innerWidth - 64);
+    const maxY = Math.max(8, window.innerHeight - 64);
+    const nx = Math.min(Math.max(8, ox + dx), maxX);
+    const ny = Math.min(Math.max(8, oy + dy), maxY);
+
+    widget.style.right = "auto";
+    widget.style.bottom = "auto";
+    widget.style.left = nx + "px";
+    widget.style.top = ny + "px";
+    window.positionRobotBubble();
+  });
+
+  document.addEventListener("mouseup", () => {
+    if (!dragging) return;
+    dragging = false;
+    const widget = document.getElementById("ai-guide-widget");
+    const btn = widget?.querySelector("button[onclick*='toggleRobotBubble']");
+    if (btn) btn.style.cursor = "grab";
+    if (moved && widget) {
+      const r = widget.getBoundingClientRect();
+      const finalPos = snapToEdge(widget, r.left, r.top, true);
+      localStorage.setItem("designhub_robot_pos", JSON.stringify(finalPos));
+      window.__robotJustDragged = true;
+      setTimeout(() => { window.__robotJustDragged = false; }, 150);
+    }
+  });
+
+  window.addEventListener("resize", () => window.restoreRobotPosition());
+})();
 
 init();

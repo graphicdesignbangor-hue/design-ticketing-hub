@@ -17,7 +17,38 @@
     /* Sembunyikan scrollbar di dalam widget agar tidak bertumpuk */
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-  </style>
+  
+@keyframes robotAngryShake {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  20% { transform: translate(-2px, -1px) rotate(-4deg); }
+  40% { transform: translate(2px, 1px) rotate(4deg); }
+  60% { transform: translate(-2px, 1px) rotate(-3deg); }
+  80% { transform: translate(2px, -1px) rotate(3deg); }
+}
+.robot-angry-anim {
+  animation: robotAngryShake 0.35s ease-in-out infinite !important;
+  box-shadow: 0 0 22px rgba(239, 68, 68, 0.85) !important;
+}
+
+@keyframes flameFlicker {
+  0%, 100% { transform: scaleY(1) scaleX(1) rotate(-2deg); opacity: 0.95; }
+  25% { transform: scaleY(1.18) scaleX(0.92) rotate(3deg); opacity: 1; }
+  50% { transform: scaleY(0.9) scaleX(1.08) rotate(-3deg); opacity: 0.85; }
+  75% { transform: scaleY(1.15) scaleX(0.95) rotate(2deg); opacity: 1; }
+}
+@keyframes fireRingPulse {
+  0%, 100% { box-shadow: 0 0 12px #ef4444, 0 0 24px #f97316, inset 0 0 12px rgba(239,68,68,0.6); }
+  50% { box-shadow: 0 0 22px #ef4444, 0 0 40px #f59e0b, inset 0 0 18px rgba(249,115,22,0.85); }
+}
+.robot-fire-ring {
+  background: linear-gradient(135deg, #ef4444, #f97316, #eab308) !important;
+  animation: robotAngryShake 0.3s ease-in-out infinite, fireRingPulse 0.8s ease-in-out infinite !important;
+}
+.robot-flame-anim {
+  transform-origin: bottom center;
+  animation: flameFlicker 0.45s ease-in-out infinite;
+}
+</style>
 <style id="break-lock-style">
 @keyframes fallConfetti {
   0% { transform: translateY(-10vh) rotate(-8deg); opacity: 1; }
@@ -34,6 +65,26 @@
   z-index: 10000;
   animation: fallConfetti linear forwards;
   white-space: nowrap;
+}
+</style>
+<style id="ai-guide-style">
+@keyframes robotFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-7px); }
+}
+@keyframes robotBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+.robot-float-anim { animation: robotFloat 3s ease-in-out infinite; }
+.robot-eye-anim { transform-origin: center; animation: robotBlink 4s infinite; }
+</style>
+<style id="onboarding-tour-style">
+.tour-spotlight-target {
+  z-index: 105 !important;
+  box-shadow: 0 0 0 4px #6366f1, 0 0 0 9999px rgba(0, 0, 0, 0.72) !important;
+  border-radius: 16px !important;
+  transition: box-shadow 0.3s ease !important;
 }
 </style>
 </head>
@@ -644,7 +695,7 @@
 
   <!-- MODAL KELOLA AKUN & ROLE (KHUSUS ADMIN) -->
   <div id="users-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeUsersModal()">
-    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4" onclick="event.stopPropagation()">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
         <div>
           <h3 class="text-base font-bold text-zinc-100">👥 Kelola Akun & Hak Akses</h3>
@@ -807,10 +858,107 @@
       </div>
     </div>
   </div>
-<script src="app.js?v=1797393395980"></script>
+<script src="app.js?v=1797487295230"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 
 <div id="live-cursors-layer" class="absolute top-0 left-0 w-full h-full pointer-events-none z-[90] overflow-x-clip"></div>
+  <!-- FLOATING HOVER PREVIEW ASSET / REFERENSI -->
+  <div id="link-hover-preview" class="fixed z-[120] hidden pointer-events-none bg-zinc-900/95 border border-zinc-700 rounded-2xl p-2.5 shadow-2xl backdrop-blur-md transition-opacity duration-150">
+    <div id="link-hover-spinner" class="text-[11px] text-zinc-400 px-3 py-2 text-center">Memuat pratinjau...</div>
+    <img id="link-hover-img" src="" class="hidden max-h-52 w-auto max-w-[260px] rounded-xl object-contain mx-auto bg-zinc-950">
+    <div id="link-hover-fallback" class="hidden text-[11px] text-zinc-300 px-3 py-1.5 text-center">
+      <div id="link-hover-fallback-title" class="font-semibold text-indigo-400">📁 Folder Google Drive</div>
+      <div class="text-[10px] text-zinc-400">Klik tombol untuk membuka di tab baru ↗</div>
+    </div>
+  </div>
+  </div>
+  </div>
+  <!-- ROBOT PEMANDU INTERAKTIF POJOK KANAN BAWAH -->
+  <div id="ai-guide-widget" class="hidden fixed bottom-5 right-5 z-[85] w-14 h-14 select-none">
+    <!-- BUBBLE CHAT SAMBUTAN -->
+    <div id="ai-guide-bubble" class="fixed z-[86] bg-zinc-900/95 border border-indigo-500/40 rounded-2xl p-3.5 shadow-2xl backdrop-blur-md w-[275px] space-y-2.5 transition-opacity duration-200">
+      <div class="flex items-start justify-between gap-2">
+        <p id="ai-guide-text" class="text-xs text-zinc-200 leading-relaxed">
+          Welcome <strong class="text-indigo-400">User</strong>, how can I help you today?
+        </p>
+        <button type="button" onclick="toggleRobotBubble(false)" title="Tutup pesan" class="text-zinc-500 hover:text-zinc-200 text-xs leading-none shrink-0">✕</button>
+      </div>
+      <div id="robot-smart-nudge" class="hidden bg-rose-500/15 border border-rose-500/40 rounded-xl p-2.5 text-[11px] space-y-1.5"></div>
+      <div id="ai-guide-actions" class="flex flex-wrap gap-1.5 pt-0.5"></div>
+      <div id="robot-brief-helper" class="hidden bg-zinc-950/95 border border-indigo-500/30 rounded-xl p-2.5 text-[11px] space-y-2">
+        <div class="flex items-center justify-between border-b border-zinc-800 pb-1">
+          <span class="font-bold text-indigo-400">Pilih Template Brief</span>
+          <button type="button" onclick="document.getElementById('robot-brief-helper').classList.add('hidden')" class="text-zinc-500 hover:text-zinc-300 text-[10px]">Tutup</button>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" onclick="applyRobotBriefTemplate('feeds')" class="bg-zinc-900 hover:bg-indigo-600 text-zinc-200 hover:text-white px-2 py-1.5 rounded-lg text-[10px] font-semibold border border-zinc-800 text-left transition">Feeds / Carousel</button>
+          <button type="button" onclick="applyRobotBriefTemplate('story')" class="bg-zinc-900 hover:bg-indigo-600 text-zinc-200 hover:text-white px-2 py-1.5 rounded-lg text-[10px] font-semibold border border-zinc-800 text-left transition">IG Story / Cover</button>
+          <button type="button" onclick="applyRobotBriefTemplate('banner')" class="bg-zinc-900 hover:bg-indigo-600 text-zinc-200 hover:text-white px-2 py-1.5 rounded-lg text-[10px] font-semibold border border-zinc-800 text-left transition">Banner / Event</button>
+          <button type="button" onclick="applyRobotBriefTemplate('promo')" class="bg-zinc-900 hover:bg-indigo-600 text-zinc-200 hover:text-white px-2 py-1.5 rounded-lg text-[10px] font-semibold border border-zinc-800 text-left transition">Promo / Menu</button>
+        </div>
+      </div>
+      <div id="robot-personal-report" class="hidden bg-zinc-950/90 border border-zinc-800 rounded-xl p-2.5 text-[11px] space-y-1.5"></div>
+      
+    </div>
+
+    <!-- IKON ROBOT ANIMASI -->
+    <button type="button" onclick="toggleRobotBubble()" title="Klik untuk bantuan cepat" class="robot-float-anim group relative w-14 h-14 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-500 p-0.5 shadow-xl shadow-indigo-500/25 hover:scale-105 transition cursor-pointer">
+      <div class="w-full h-full rounded-full bg-zinc-950 flex items-center justify-center relative overflow-visible">
+        <!-- LIDAH API KEBAKARAN DI ATAS KEPALA -->
+        <div id="robot-fire-layer" class="hidden pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 flex items-end justify-center gap-0.5 z-20">
+          <svg class="w-4 h-5 robot-flame-anim" style="animation-delay:0.1s" viewBox="0 0 24 32" fill="none">
+            <path d="M12 2C12 2 4 11 4 19C4 24.5 7.6 29 12 29C16.4 29 20 24.5 20 19C20 14 16 9 16 9C16 9 15 13 13 13C11 13 12 2 12 2Z" fill="#f97316"/>
+            <path d="M12 11C12 11 8 16 8 21C8 24.3 9.8 27 12 27C14.2 27 16 24.3 16 21C16 17 12 11 12 11Z" fill="#fde047"/>
+          </svg>
+          <svg class="w-6 h-7 robot-flame-anim" viewBox="0 0 24 32" fill="none">
+            <path d="M12 1C12 1 3 11 3 20C3 26 7 30 12 30C17 30 21 26 21 20C21 14 16 8 16 8C16 8 15 13 13 13C11 13 12 1 12 1Z" fill="#ef4444"/>
+            <path d="M12 10C12 10 7 16 7 21C7 24.8 9.2 28 12 28C14.8 28 17 24.8 17 21C17 17 12 10 12 10Z" fill="#f97316"/>
+            <path d="M12 16C12 16 9.5 19.5 9.5 22.5C9.5 24.5 10.6 26 12 26C13.4 26 14.5 24.5 14.5 22.5C14.5 19.5 12 16 12 16Z" fill="#fef08a"/>
+          </svg>
+          <svg class="w-4 h-5 robot-flame-anim" style="animation-delay:0.2s" viewBox="0 0 24 32" fill="none">
+            <path d="M12 2C12 2 4 11 4 19C4 24.5 7.6 29 12 29C16.4 29 20 24.5 20 19C20 14 16 9 16 9C16 9 15 13 13 13C11 13 12 2 12 2Z" fill="#f97316"/>
+            <path d="M12 11C12 11 8 16 8 21C8 24.3 9.8 27 12 27C14.2 27 16 24.3 16 21C16 17 12 11 12 11Z" fill="#fde047"/>
+          </svg>
+        </div>
+        <svg class="w-9 h-9" viewBox="0 0 64 64" fill="none">
+          <!-- Antena -->
+          <line x1="32" y1="6" x2="32" y2="14" stroke="#818cf8" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="32" cy="5" r="3.5" fill="#34d399"/>
+          <!-- Kepala Robot -->
+          <rect x="14" y="14" width="36" height="28" rx="10" fill="#18181b" stroke="#818cf8" stroke-width="2.5"/>
+          <!-- Visor Wajah -->
+          <rect x="19" y="20" width="26" height="15" rx="6" fill="#09090b"/>
+          <!-- Mata Berkedip -->
+          <circle class="robot-eye-anim" cx="26" cy="27.5" r="3" fill="#38bdf8"/>
+          <circle class="robot-eye-anim" cx="38" cy="27.5" r="3" fill="#38bdf8"/>
+          <g id="robot-angry-brows" class="hidden">
+            <line x1="22" y1="22.5" x2="29.5" y2="25.5" stroke="#fef08a" stroke-width="2.2" stroke-linecap="round"/>
+            <line x1="42" y1="22.5" x2="34.5" y2="25.5" stroke="#fef08a" stroke-width="2.2" stroke-linecap="round"/>
+          </g>
+          <!-- Senyum -->
+          <path d="M28 32 Q32 35 36 32" stroke="#34d399" stroke-width="2" stroke-linecap="round" fill="none"/>
+          <!-- Badan Kecil -->
+          <path d="M22 45 C22 42 42 42 42 45 L45 56 C45 58 19 58 19 56 Z" fill="#4f46e5"/>
+        </svg>
+      </div>
+      <span class="absolute top-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-400 ring-2 ring-zinc-950"></span>
+    </button>
+  </div>
+  <!-- KARTU PANDUAN INTERAKTIF STEP-BY-STEP -->
+  <div id="onboarding-tour-card" class="hidden fixed bottom-24 right-5 z-[110] bg-zinc-900 border border-indigo-500/60 rounded-2xl p-4 shadow-2xl max-w-xs w-full space-y-3">
+    <div class="flex items-center justify-between">
+      <span id="tour-step-badge" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">Langkah 1 / 4</span>
+      <button type="button" onclick="endOnboardingTour(true)" class="text-xs text-zinc-500 hover:text-zinc-200">Lewati ✕</button>
+    </div>
+    <div class="space-y-1">
+      <h4 id="tour-step-title" class="text-sm font-bold text-white">-</h4>
+      <p id="tour-step-desc" class="text-xs text-zinc-300 leading-relaxed">-</p>
+    </div>
+    <div class="flex items-center justify-between pt-2 border-t border-zinc-800">
+      <button type="button" id="tour-prev-btn" onclick="prevTourStep()" class="text-xs text-zinc-400 hover:text-white font-medium px-2 py-1">← Kembali</button>
+      <button type="button" id="tour-next-btn" onclick="nextTourStep()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold px-3.5 py-1.5 rounded-xl transition">Lanjut →</button>
+    </div>
+  </div>
 </body>
 </html>
