@@ -146,10 +146,14 @@
       </div>
       </div>
       <div class="flex bg-zinc-900 p-1 rounded-xl border border-zinc-800">
-        <button onclick="switchTab('dashboard')" id="tab-dashboard" class="px-4 py-1.5 rounded-lg text-sm font-medium bg-indigo-600 text-white transition">Board Desainer</button>
-        <button onclick="switchTab('form')" id="tab-form" class="px-4 py-1.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-white transition">+ Request Desain</button>
-        <button onclick="switchTab('report')" id="tab-report" class="px-4 py-1.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-white transition">📈 Monthly Report</button>
+        <button onclick="switchTab('dashboard')" id="tab-dashboard" class="px-4 py-1.5 rounded-lg text-sm font-medium bg-indigo-600 text-white transition"><span class="whitespace-nowrap">Board Desainer</span></button>
+        <button onclick="switchTab('form')" id="tab-form" class="px-4 py-1.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-white transition"><span class="whitespace-nowrap">+ Request Desain</span></button>
+        <button onclick="switchTab('report')" id="tab-report" class="px-4 py-1.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-white transition">📈 <span class="whitespace-nowrap">Monthly Report</span></button>
       </div>
+        <a href="v2.html" onclick="event.preventDefault(); sessionStorage.removeItem("dh_manual_rollback"); startDesignHubTransition('upgrade', 'v2.html');" class="bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 px-3.5 py-2 rounded-full text-xs font-bold transition flex items-center gap-1.5 shrink-0">
+          <span>DesignHub v2</span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500 text-zinc-950 font-extrabold">UPDATE</span>
+        </a>
       <!-- INFO AKUN & LOGOUT -->
       <div class="flex items-center gap-2.5">
         <!-- WIDGET JADWAL SALAT -->
@@ -161,18 +165,12 @@
         </div>
 
         <!-- TOMBOL BROADCAST (KHUSUS ADMIN) -->
-        <button onclick="openBroadcastModal()" id="broadcast-btn" class="hidden bg-indigo-600/20 hover:bg-indigo-600 border border-indigo-500/40 text-indigo-300 hover:text-white px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
-          <span>📢</span>
-          <span class="hidden lg:inline">Broadcast</span>
-        </button>
+        <button onclick="openBroadcastModal()" id="broadcast-btn" class="hidden bg-indigo-600/20 hover:bg-indigo-600 border border-indigo-500/40 text-indigo-300 hover:text-white w-9 h-9 justify-center  rounded-xl text-xs font-semibold transition flex items-center gap-1.5" title="Broadcast Pengumuman">📢</button>
 
                 
 
 
-                <button onclick="openUsersModal()" id="manage-users-btn" class="hidden bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
-          <span>👥</span>
-          <span class="hidden lg:inline">Kelola Akun</span>
-        </button>
+                
 
 
      
@@ -223,7 +221,11 @@
          </button>
 
 
-                        <button onclick="triggerGlobalRefresh()" id="force-refresh-btn" class="hidden w-full flex items-center justify-center gap-2 bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-zinc-950 border border-amber-500/30 py-2 rounded-xl font-semibold transition">
+                        
+            <button type="button" id="manage-users-btn" onclick="openUsersModal(); document.getElementById('profile-dropdown')?.classList.add('hidden');" class="hidden w-full bg-zinc-800 hover:bg-zinc-700 text-zinc-200 py-2.5 px-4 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-2 border border-zinc-700/80">
+              <span>👥 Kelola Akun</span>
+            </button>
+            <button onclick="triggerGlobalRefresh()" id="force-refresh-btn" class="hidden w-full flex items-center justify-center gap-2 bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-zinc-950 border border-amber-500/30 py-2 rounded-xl font-semibold transition">
               <span>🔄 Refresh Layar Semua Tim</span>
             </button>
 <button onclick="logoutUser()" class="w-full bg-rose-500/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-500/20 py-2 rounded-xl font-semibold transition">Keluar Akun</button>
@@ -858,7 +860,7 @@
       </div>
     </div>
   </div>
-<script src="app.js?v=1797487295230"></script>
+<script src="app.js?v=1797498180490"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 
@@ -960,5 +962,120 @@
       <button type="button" id="tour-next-btn" onclick="nextTourStep()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold px-3.5 py-1.5 rounded-xl transition">Lanjut →</button>
     </div>
   </div>
+
+<div id="dh-transition-screen" class="hidden fixed inset-0 z-[999] bg-[#070709]/95 backdrop-blur-2xl flex flex-col items-center justify-center p-6 select-none">
+  <div class="w-full max-w-sm rounded-3xl bg-white/[0.04] border border-white/[0.12] border-t-white/25 p-7 text-center space-y-5 shadow-2xl">
+    <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center shadow-lg shadow-amber-500/20">
+      <svg class="w-7 h-7 text-amber-400 animate-spin" style="animation-duration:2.5s" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+    </div>
+    <div class="space-y-1">
+      <div id="dh-trans-title" class="text-base font-extrabold text-white tracking-tight">Updating to DesignHub v2.0</div>
+      <div id="dh-trans-step" class="text-xs text-amber-300/90 font-medium">Menghubungkan ke server paket UI...</div>
+    </div>
+    <div class="space-y-1.5">
+      <div class="w-full h-2 rounded-full bg-white/[0.08] overflow-hidden p-0.5">
+        <div id="dh-trans-bar" class="h-full rounded-full bg-gradient-to-r from-amber-500 via-orange-400 to-yellow-300 transition-all duration-300" style="width: 5%"></div>
+      </div>
+      <div class="flex justify-between text-[10px] font-bold text-slate-400">
+        <span id="dh-trans-sub">Liquid Glass Engine</span>
+        <span id="dh-trans-pct">5%</span>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+function startDesignHubTransition(mode, targetUrl) {
+  const scr = document.getElementById("dh-transition-screen");
+  const title = document.getElementById("dh-trans-title");
+  const step = document.getElementById("dh-trans-step");
+  const bar = document.getElementById("dh-trans-bar");
+  const pct = document.getElementById("dh-trans-pct");
+  const sub = document.getElementById("dh-trans-sub");
+  if (!scr) { window.location.href = targetUrl; return; }
+
+  scr.classList.remove("hidden");
+  const steps = mode === "upgrade" ? [
+    { p: 22, t: "Downloading DesignHub v2.0 assets...", s: "Mengunduh komponen Liquid Glass" },
+    { p: 54, t: "Preparing Team Desk Hub & Sidebar...", s: "Menyiapkan meja kerja & ikon vektor" },
+    { p: 86, t: "Syncing profile & live queue...", s: "Menyinkronkan sesi aktif Anda" },
+    { p: 100, t: "Update selesai! Membuka DesignHub v2...", s: "Siap digunakan" }
+  ] : [
+    { p: 30, t: "Preparing rollback to Classic v1...", s: "Menyiapkan tata letak klasik" },
+    { p: 72, t: "Restoring top navigation bar...", s: "Memulihkan komponen v1.0" },
+    { p: 100, t: "Rollback selesai! Membuka Classic v1...", s: "Selesai" }
+  ];
+
+  if (title) title.innerText = mode === "upgrade" ? "Updating to DesignHub v2.0" : "Rolling back to Classic v1";
+  let idx = 0;
+  const timer = setInterval(() => {
+    const cur = steps[idx];
+    if (bar) bar.style.width = cur.p + "%";
+    if (pct) pct.innerText = cur.p + "%";
+    if (step) step.innerText = cur.t;
+    if (sub) sub.innerText = cur.s;
+    idx++;
+    if (idx >= steps.length) {
+      clearInterval(timer);
+      setTimeout(() => { window.location.href = targetUrl + (mode === "upgrade" ? "?tour=1" : ""); }, 420);
+    }
+  }, 550);
+}
+</script>
+
+<!-- MODAL WAJIB UPDATE KE DESIGNHUB V2.0 (HANYA TOMBOL OKE) -->
+<div id="dh-force-update-modal" class="hidden fixed inset-0 z-[990] bg-black/80 backdrop-blur-xl flex items-center justify-center p-4 select-none">
+  <div class="w-full max-w-md rounded-3xl bg-zinc-900 border border-amber-500/40 border-t-amber-300/60 p-7 text-center space-y-5 shadow-2xl">
+    <div class="w-16 h-16 mx-auto rounded-2xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center shadow-lg shadow-amber-500/20">
+      <svg class="w-8 h-8 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+      </svg>
+    </div>
+
+    <div class="space-y-2">
+      <span class="inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-500/30">
+        Pembaruan Sistem Tersedia
+      </span>
+      <h3 class="text-lg font-extrabold text-white tracking-tight">
+        Pembaruan DesignHub v2.0</h3>
+      <p class="text-xs text-zinc-300 leading-relaxed">
+        Versi terbaru sistem telah tersedia dengan peningkatan tampilan, navigasi ruang kerja tim, dan sinkronisasi akun. Klik <strong>Oke</strong> untuk melanjutkan pembaruan.
+      </p>
+    </div>
+
+    <div class="pt-1">
+      <button type="button" onclick="confirmForceUpdateToV2()" class="w-full py-3 px-5 rounded-2xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-zinc-950 font-extrabold text-sm shadow-lg shadow-amber-500/25 transition cursor-pointer">
+        Oke
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+function confirmForceUpdateToV2() {
+  try { sessionStorage.removeItem("dh_manual_rollback"); } catch (e) {}
+  document.getElementById("dh-force-update-modal")?.classList.add("hidden");
+  if (typeof startDesignHubTransition === "function") {
+    startDesignHubTransition("upgrade", "v2.html");
+  } else {
+    window.location.href = "v2.html?tour=1";
+  }
+}
+
+(function triggerV1ForceUpdatePrompt() {
+  // Munculkan modal wajib update setelah user masuk ke dashboard utama (login screen sudah tersembunyi)
+  const checkTimer = setInterval(() => {
+    const loginScreen = document.getElementById("login-screen");
+    const isLoggedIn = !loginScreen || loginScreen.classList.contains("hidden") || loginScreen.offsetParent === null;
+    if (isLoggedIn) {
+      clearInterval(checkTimer);
+      if (sessionStorage.getItem("dh_manual_rollback") === "1") return;
+      setTimeout(() => {
+        document.getElementById("dh-force-update-modal")?.classList.remove("hidden");
+      }, 600);
+    }
+  }, 400);
+})();
+</script>
+
 </body>
 </html>
