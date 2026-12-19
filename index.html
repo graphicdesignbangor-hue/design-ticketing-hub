@@ -108,18 +108,31 @@
 }
 </style>
 <style id="v2-autofill-ultimate-fix">
-  input:-webkit-autofill,
-  input:-webkit-autofill:hover,
-  input:-webkit-autofill:focus,
-  input:-webkit-autofill:active,
-  input:autofill {
-    -webkit-box-shadow: 0 0 0 1000px #16161D inset !important;
-    box-shadow: 0 0 0 1000px #16161D inset !important;
+  html body input,
+  html body textarea,
+  html body select {
+    color-scheme: dark;
+  }
+  html body input:-webkit-autofill,
+  html body input:-webkit-autofill:hover,
+  html body input:-webkit-autofill:focus,
+  html body input:-webkit-autofill:active,
+  html body input:autofill,
+  html body input:-internal-autofill-previewed,
+  html body input:-internal-autofill-selected,
+  html body.v2-layout input:-webkit-autofill,
+  html body.v2-layout input:-webkit-autofill:hover,
+  html body.v2-layout input:-webkit-autofill:focus,
+  html body.v2-layout input:autofill,
+  html body.v2-layout input:-internal-autofill-previewed,
+  html body.v2-layout input:-internal-autofill-selected {
+    -webkit-box-shadow: 0 0 0 1000px #14141B inset !important;
+    box-shadow: 0 0 0 1000px #14141B inset !important;
     -webkit-text-fill-color: #F8FAFC !important;
     color: #F8FAFC !important;
     caret-color: #FBBF24 !important;
-    border-color: rgba(251, 191, 36, 0.45) !important;
-    transition: background-color 50000s ease-in-out 0s, color 50000s ease-in-out 0s !important;
+    border-color: rgba(251, 191, 36, 0.5) !important;
+    transition: background-color 999999s ease-in-out 0s, color 999999s ease-in-out 0s !important;
   }
 </style>
 </head>

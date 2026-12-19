@@ -1,6 +1,13 @@
 <!DOCTYPE html>
 <html lang="id" class="dark">
 <head>
+<style id="v2-req-only-visibility">
+  body.v2-layout:not(.v2-role-requester) #v2-mode-myreq-btn,
+  body.v2-layout:not(.v2-role-requester) #v2-quick-new-req-btn {
+    display: none !important;
+  }
+</style>
+
 <style id="v2-hide-v1-elements-only">
   /* Sembunyikan elemen v1 sejak 0ms tanpa mengubah background Liquid Glass */
   #online-users-dock,
@@ -877,19 +884,152 @@
     box-shadow: 0 28px 64px rgba(0, 0, 0, 0.8), inset 0 1px 1px rgba(255, 255, 255, 0.22) !important;
   }
 </style>
+<style id="v2-card-amber-accents">
+  /* Ubah semua aksen biru/indigo di dalam #ticket-grid v2 menjadi Emas-Amber DesignHub */
+  body.v2-layout #ticket-grid .text-indigo-400,
+  body.v2-layout #ticket-grid .text-indigo-300,
+  body.v2-layout #ticket-grid .text-blue-400,
+  body.v2-layout #ticket-grid .text-blue-300 {
+    color: #FBBF24 !important;
+  }
+  body.v2-layout #ticket-grid .hover\:text-indigo-300:hover,
+  body.v2-layout #ticket-grid .hover\:text-blue-300:hover {
+    color: #FDE68A !important;
+  }
+  body.v2-layout #ticket-grid .bg-indigo-500\/10,
+  body.v2-layout #ticket-grid .bg-indigo-500\/20,
+  body.v2-layout #ticket-grid .bg-blue-500\/10,
+  body.v2-layout #ticket-grid .bg-blue-500\/20 {
+    background-color: rgba(245, 158, 11, 0.14) !important;
+  }
+  body.v2-layout #ticket-grid .border-indigo-500\/20,
+  body.v2-layout #ticket-grid .border-indigo-500\/30,
+  body.v2-layout #ticket-grid .border-blue-500\/20,
+  body.v2-layout #ticket-grid .border-blue-500\/30 {
+    border-color: rgba(245, 158, 11, 0.35) !important;
+  }
+  /* Haluskan kotak dalam kartu (kotak brief & tombol asset/status) agar menyatu dengan Liquid Glass */
+  body.v2-layout #ticket-grid .bg-zinc-950,
+  body.v2-layout #ticket-grid .bg-zinc-900,
+  body.v2-layout #ticket-grid [class*="bg-zinc-950/"],
+  body.v2-layout #ticket-grid [class*="bg-zinc-900/"] {
+    background: rgba(255, 255, 255, 0.04) !important;
+    border-color: rgba(255, 255, 255, 0.09) !important;
+  }
+</style>
+<style id="v2-quick-req-btn-fix">
+  body.v2-layout #v2-mode-myreq-btn.bg-amber-500, body.v2-layout #v2-mode-divreq-btn.bg-amber-500,
+  body.v2-layout #v2-mode-desks-btn.bg-amber-500,
+  body.v2-layout #v2-mode-all-btn.bg-amber-500,
+  body.v2-layout #v2-quick-new-req-btn {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.34) 0%, rgba(217, 119, 6, 0.16) 100%) !important;
+    color: #FDE68A !important;
+    -webkit-text-fill-color: #FDE68A !important;
+    border: 1px solid rgba(251, 191, 36, 0.58) !important;
+    border-top: 1.5px solid rgba(254, 240, 138, 0.78) !important;
+    box-shadow: 0 8px 22px -4px rgba(245, 158, 11, 0.38), inset 0 1px 1px rgba(255, 255, 255, 0.35) !important;
+    font-weight: 800 !important;
+  }
+  body.v2-layout #v2-quick-new-req-btn:hover {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.48) 0%, rgba(217, 119, 6, 0.24) 100%) !important;
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+  }
+</style>
 <style id="v2-autofill-ultimate-fix">
-  input:-webkit-autofill,
-  input:-webkit-autofill:hover,
-  input:-webkit-autofill:focus,
-  input:-webkit-autofill:active,
-  input:autofill {
-    -webkit-box-shadow: 0 0 0 1000px #16161D inset !important;
-    box-shadow: 0 0 0 1000px #16161D inset !important;
+  html body input,
+  html body textarea,
+  html body select {
+    color-scheme: dark;
+  }
+  html body input:-webkit-autofill,
+  html body input:-webkit-autofill:hover,
+  html body input:-webkit-autofill:focus,
+  html body input:-webkit-autofill:active,
+  html body input:autofill,
+  html body input:-internal-autofill-previewed,
+  html body input:-internal-autofill-selected,
+  html body.v2-layout input:-webkit-autofill,
+  html body.v2-layout input:-webkit-autofill:hover,
+  html body.v2-layout input:-webkit-autofill:focus,
+  html body.v2-layout input:autofill,
+  html body.v2-layout input:-internal-autofill-previewed,
+  html body.v2-layout input:-internal-autofill-selected {
+    -webkit-box-shadow: 0 0 0 1000px #14141B inset !important;
+    box-shadow: 0 0 0 1000px #14141B inset !important;
     -webkit-text-fill-color: #F8FAFC !important;
     color: #F8FAFC !important;
     caret-color: #FBBF24 !important;
-    border-color: rgba(251, 191, 36, 0.45) !important;
-    transition: background-color 50000s ease-in-out 0s, color 50000s ease-in-out 0s !important;
+    border-color: rgba(251, 191, 36, 0.5) !important;
+    transition: background-color 999999s ease-in-out 0s, color 999999s ease-in-out 0s !important;
+  }
+</style>
+<style id="v2-myreq-card-glow">
+  /* Nyala kaca amber & bingkai emas pada kartu filter aktif di tab Request Saya */
+  body.v2-layout #v2-my-requests-container button.ticket-card[data-v2-myreq-active="1"] {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.28) 0%, rgba(217, 119, 6, 0.12) 100%) !important;
+    border: 1.5px solid #F59E0B !important;
+    border-top: 1.5px solid rgba(254, 240, 138, 0.78) !important;
+    box-shadow: 0 10px 28px -6px rgba(245, 158, 11, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.35) !important;
+    opacity: 1 !important;
+    transform: translateY(-2px) !important;
+  }
+</style>
+<style id="v2-cta-request-pop">
+  /* Tombol Utama "+ Buat Request Baru" -> Solid Amber-Orange CTA + Glass Specular Glow */
+  html body.v2-layout #v2-quick-new-req-btn {
+    background: linear-gradient(135deg, #FBBF24 0%, #F59E0B 48%, #EA580C 100%) !important;
+    color: #09090B !important;
+    -webkit-text-fill-color: #09090B !important;
+    border: 1px solid #FDE68A !important;
+    border-top: 1.5px solid #FEF9C3 !important;
+    border-radius: 9999px !important;
+    padding: 9px 18px !important;
+    font-size: 12.5px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.01em !important;
+    box-shadow: 0 8px 26px -4px rgba(245, 158, 11, 0.55), 0 0 18px rgba(234, 88, 12, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.65) !important;
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease, filter 0.25s ease !important;
+  }
+  html body.v2-layout #v2-quick-new-req-btn:hover {
+    transform: translateY(-2px) scale(1.03) !important;
+    filter: brightness(1.06) !important;
+    box-shadow: 0 12px 32px -4px rgba(245, 158, 11, 0.72), 0 0 24px rgba(234, 88, 12, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.8) !important;
+  }
+  html body.v2-layout #v2-quick-new-req-btn:active {
+    transform: translateY(0px) scale(0.98) !important;
+  }
+</style>
+<style id="v2-no-focus-ring">
+  #v2-desk-hub-bar button:focus,
+  #v2-desk-hub-bar button:focus-visible {
+    outline: none !important;
+  }
+</style>
+<style id="v2-bot-bubble-amber">
+  body.v2-layout #ai-guide-bubble .text-indigo-400,
+  body.v2-layout #ai-guide-bubble .text-indigo-300 {
+    color: #FBBF24 !important;
+  }
+  body.v2-layout #ai-guide-bubble button.bg-indigo-600,
+  body.v2-layout #ai-guide-bubble [onclick*="Chat"],
+  body.v2-layout #ai-guide-bubble [onclick*="chat"] {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.34) 0%, rgba(217, 119, 6, 0.16) 100%) !important;
+    color: #FDE68A !important;
+    border: 1px solid rgba(251, 191, 36, 0.55) !important;
+    box-shadow: 0 6px 18px rgba(245, 158, 11, 0.25) !important;
+  }
+  body.v2-layout #ai-guide-bubble button.bg-indigo-600:hover,
+  body.v2-layout #ai-guide-bubble [onclick*="Chat"]:hover,
+  body.v2-layout #ai-guide-bubble [onclick*="chat"]:hover {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.48) 0%, rgba(217, 119, 6, 0.24) 100%) !important;
+    color: #FFFFFF !important;
+  }
+</style>
+<style id="v2-notif-amber">
+  body.v2-layout #notif-dropdown-menu .text-indigo-400,
+  body.v2-layout #notif-dropdown-menu .text-blue-400 {
+    color: #FBBF24 !important;
   }
 </style>
 </head>
@@ -1372,7 +1512,7 @@
         <p class="text-xs text-zinc-400 mt-1">Tiket baru otomatis masuk ke antrean <strong class="text-zinc-200">Belum Di-assign</strong> dan tercatat di Spreadsheet.</p>
       </div>
       <div id="success-summary" class="bg-zinc-950 border border-zinc-800 rounded-xl p-3.5 text-left text-xs text-zinc-300 space-y-1.5"></div>
-      <button onclick="closeSuccessModal()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2.5 rounded-xl text-sm transition">Lihat Board Antrean</button>
+      <button onclick="closeSuccessModal()" class="w-full bg-amber-500 hover:bg-amber-400 text-zinc-950 font-extrabold shadow-lg shadow-amber-500/25 font-semibold py-2.5 rounded-xl text-sm transition">Lihat Board Antrean</button>
     </div>
   </div>
 
@@ -1721,7 +1861,7 @@
       </div>
     </div>
   </div>
-<script src="app-v2.js?v=1797648248501"></script>
+<script src="app-v2.js?v=1797652951281"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 

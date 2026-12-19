@@ -1,5 +1,39 @@
 
 try {
+  const _uRaw = localStorage.getItem("designhub_user") || sessionStorage.getItem("designhub_user");
+  if (_uRaw && JSON.parse(_uRaw)?.role?.toUpperCase() === "REQUESTER") {
+    document.body.classList.add("v2-role-requester");
+  }
+} catch (e) {}
+
+
+function getV2ScopedStorageKey(prefix) {
+  let u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+  if (!u) {
+    try { u = JSON.parse(localStorage.getItem("designhub_user") || sessionStorage.getItem("designhub_user") || "null"); } catch (e) {}
+  }
+  const uname = String((u && u.username) || "guest").trim().toLowerCase();
+  return prefix + "_" + uname;
+}
+
+
+window.extractTicketOutputLinks = function(t) {
+  if (!t) return [];
+  const candidates = [
+    t.link_hasil, t.hasil, t.link_design, t.link_desain, t.output_link,
+    t.file_hasil, t.preview_link, t.link_preview, t.result, t.gdrive_hasil
+  ];
+  const urls = [];
+  candidates.forEach(val => {
+    if (!val) return;
+    const found = String(val).match(/https?:\/\/[^\s,]+/g);
+    if (found) found.forEach(u => { if (!urls.includes(u)) urls.push(u); });
+  });
+  return urls;
+};
+
+
+try {
   localStorage.setItem("dh_v2_installed", "1");
   document.cookie = "dh_v2_installed=1; max-age=31536000; path=/; SameSite=Lax";
   document.cookie = "dh_manual_rollback=; max-age=0; path=/";
@@ -263,6 +297,45 @@ function openBriefModal(ticketId) {
     sisaEl.innerText = "Sisa " + t.sisa_hari + " Hari";
   } else {
     sisaEl.classList.add("hidden");
+  }
+  // Tampilkan Status Pengerjaan & Link Hasil Desain (jika sudah diunggah desainer)
+  if (briefEl && briefEl.parentElement) {
+    let statusBox = document.getElementById("v2-modal-output-status-box");
+    if (!statusBox) {
+      statusBox = document.createElement("div");
+      statusBox.id = "v2-modal-output-status-box";
+      statusBox.className = "mb-4 p-4 rounded-2xl bg-white/[0.04] border border-white/[0.12] space-y-2.5";
+      briefEl.parentElement.insertBefore(statusBox, briefEl.parentElement.firstChild);
+    }
+    const progTxt = String(t.progress || "Belum Dikerjakan");
+    const outLinks = window.extractTicketOutputLinks(t);
+    const isDone = /selesai|done/i.test(progTxt);
+    const isRev = /revisi|preview/i.test(progTxt);
+
+    let badgeCls = "bg-amber-500/15 text-amber-300 border-amber-500/35";
+    if (isDone) badgeCls = "bg-emerald-500/15 text-emerald-300 border-emerald-500/35";
+    else if (isRev) badgeCls = "bg-orange-500/15 text-orange-300 border-orange-500/35";
+
+    let linksHTML = "";
+    if (outLinks.length > 0) {
+      linksHTML = '<div class="flex flex-wrap gap-2 pt-1">' +
+        outLinks.map((u, idx) =>
+          '<a href="' + u + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/45 text-emerald-300 text-xs font-extrabold transition">Buka File Hasil ' + (outLinks.length > 1 ? (idx + 1) : "Desain") + ' ↗</a>'
+        ).join("") +
+      '</div>';
+    } else {
+      linksHTML = '<div class="text-[11px] text-slate-400">' +
+        (isDone
+          ? 'Status tiket sudah <strong>Selesai</strong>. Jika link file hasil belum tertaut di kolom hasil, silakan hubungi PIC <strong>' + (t.pic || "Desainer") + '</strong> via Live Chat.'
+          : 'File hasil desain akan muncul otomatis di sini setelah desainer menyelesaikan pengerjaan.') +
+      '</div>';
+    }
+
+    statusBox.innerHTML =
+      '<div class="flex items-center justify-between gap-2">' +
+        '<span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Status Pengerjaan</span>' +
+        '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ' + badgeCls + '">' + progTxt + '</span>' +
+      '</div>' + linksHTML;
   }
   const briefEl = document.getElementById("modal-brief");
   const rawBrief = String(t.brief || "-");
@@ -4693,9 +4766,40 @@ function clearV2TourHighlights() {
   document.querySelectorAll(".v2-tour-parent-lift").forEach(el => el.classList.remove("v2-tour-parent-lift"));
 }
 
+function getActiveV2TourSteps() {
+  let u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+  if (!u) {
+    try { u = JSON.parse(localStorage.getItem("designhub_user") || sessionStorage.getItem("designhub_user") || "null"); } catch (e) {}
+  }
+  const isReq = u && String(u.role || "").trim().toUpperCase() === "REQUESTER";
+
+  if (isReq) {
+    return [
+      {
+        title: "1. Navigasi Cepat & Panah Pelebar",
+        desc: "Seluruh menu Request Saya, form + Request Desain, Live Chat dengan tim desain, dan Notifikasi progres tiket ada di sisi kiri. Klik panah di tengah garis sidebar untuk memperlebar label menu.",
+        target: "#v2-sidebar"
+      },
+      {
+        title: "2. Pengaturan Profil & Avatar Mandiri",
+        desc: "Klik foto profil Anda di pojok kiri atas sidebar kapan saja untuk mengganti foto profil, nama tampilan, atau username Anda.",
+        target: "#v2-sidebar > div:first-child > div:first-child"
+      },
+      {
+        title: "3. Pantau Request & Ajukan Desain Baru",
+        desc: "Gunakan kartu status (Unassigned, On Progress, Revision, Done) untuk melacak progres tiket dan membuka file hasil desain. Klik tombol '+ Buat Request Baru' di kanan atas untuk mengajukan brief baru.",
+        target: "#v2-desk-hub-bar"
+      }
+    ];
+  }
+
+  return V2_TOUR_STEPS;
+}
+
 window.renderV2BotTourStep = function() {
   clearV2TourHighlights();
-  const st = V2_TOUR_STEPS[window.__v2TourIdx];
+  const stepsList = getActiveV2TourSteps();
+  const st = stepsList[window.__v2TourIdx];
   if (!st) return;
 
   const titleEl = document.getElementById("v2-tour-title");
@@ -4707,12 +4811,12 @@ window.renderV2BotTourStep = function() {
 
   if (titleEl) titleEl.innerText = st.title;
   if (descEl) descEl.innerText = st.desc;
-  if (cntEl) cntEl.innerText = "Langkah " + (window.__v2TourIdx + 1) + " dari " + V2_TOUR_STEPS.length;
+  if (cntEl) cntEl.innerText = "Langkah " + (window.__v2TourIdx + 1) + " dari " + getActiveV2TourSteps().length;
   if (prevBtn) prevBtn.style.visibility = window.__v2TourIdx === 0 ? "hidden" : "visible";
-  if (nextBtn) nextBtn.innerText = window.__v2TourIdx === V2_TOUR_STEPS.length - 1 ? "Mulai Pakai v2 ✓" : "Lanjut →";
+  if (nextBtn) nextBtn.innerText = window.__v2TourIdx === getActiveV2TourSteps().length - 1 ? "Mulai Pakai v2 ✓" : "Lanjut →";
 
   if (dotsEl) {
-    dotsEl.innerHTML = V2_TOUR_STEPS.map((_, idx) =>
+    dotsEl.innerHTML = getActiveV2TourSteps().map((_, idx) =>
       '<span class="h-1.5 rounded-full transition-all ' + (idx === window.__v2TourIdx ? 'w-5 bg-amber-400' : 'w-1.5 bg-white/20') + '"></span>'
     ).join("");
   }
@@ -4738,7 +4842,7 @@ window.openV2BotTour = function() {
 window.stepV2BotTour = function(dir) {
   const next = window.__v2TourIdx + dir;
   if (next < 0) return;
-  if (next >= V2_TOUR_STEPS.length) {
+  if (next >= getActiveV2TourSteps().length) {
     window.closeV2BotTour();
     return;
   }
@@ -4749,7 +4853,10 @@ window.stepV2BotTour = function(dir) {
 window.closeV2BotTour = function() {
   clearV2TourHighlights();
   document.getElementById("v2-bot-tour-overlay")?.classList.add("hidden");
-  localStorage.setItem("designhub_v2_tour_done", "1");
+  try {
+    localStorage.setItem("designhub_v2_tour_done", "1");
+    document.cookie = "designhub_v2_tour_done=1; max-age=31536000; path=/; SameSite=Lax";
+  } catch (e) {}
 };
 
 // Otomatis jalankan Bot Tour saat pertama kali masuk v2 (atau lewat parameter ?tour=1 dari update v1)
@@ -5144,6 +5251,1112 @@ setInterval(() => {
           }).catch(() => {});
         }, 1200);
       }
+    }
+  }, true);
+})();
+
+
+(function setupRequesterReceiptAndAutofill() {
+  if (window.__reqPart1Done) return;
+  window.__reqPart1Done = true;
+
+  function getUser() {
+    let u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+    if (!u) {
+      try { u = JSON.parse(localStorage.getItem("designhub_user") || sessionStorage.getItem("designhub_user") || "null"); } catch (e) {}
+    }
+    return u;
+  }
+
+  // 1. Auto-fill Nama Pemohon & Divisi saat Requester membuka Form Request
+  setInterval(() => {
+    const u = getUser();
+    if (!u) return;
+    const form = document.getElementById("request-form");
+    if (!form) return;
+
+    const nameInp = form.querySelector('input[placeholder*="Nama"], input[name*="pemohon"], input[id*="pemohon"]');
+    if (nameInp && !nameInp.value && u.nama) nameInp.value = u.nama;
+
+    if (u.divisi) {
+      const divSel = Array.from(form.querySelectorAll("select")).find(s => /divisi/i.test(s.id || s.name || ""));
+      if (divSel && !divSel.value) {
+        const opt = Array.from(divSel.options).find(o => o.value.toLowerCase() === String(u.divisi).toLowerCase());
+        if (opt) divSel.value = opt.value;
+      }
+    }
+  }, 1000);
+
+  // 2. Bangun Modal Struk Nomor Tiket (muncul hanya SETELAH nomor resmi diterima dari Spreadsheet)
+  function ensureReceiptModal() {
+    if (document.getElementById("v2-ticket-receipt-modal")) return;
+    const ov = document.createElement("div");
+    ov.id = "v2-ticket-receipt-modal";
+    ov.className = "hidden fixed inset-0 z-[980] flex items-center justify-center p-4";
+
+    const box = document.createElement("div");
+    box.className = "w-full max-w-md p-6 sm:p-7 space-y-5 text-center relative";
+
+    const head = document.createElement("div");
+    head.className = "space-y-1";
+    head.innerHTML = '<span class="inline-block px-3 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Tiket Resmi Terdaftar</span><h3 class="text-lg font-extrabold text-white pt-1">Nomor Tiket Anda</h3><p class="text-xs text-slate-400">Simpan atau salin kode tiket ini untuk memantau progres desain</p>';
+    box.appendChild(head);
+
+    const codeCard = document.createElement("div");
+    codeCard.className = "p-4 rounded-2xl bg-white/[0.05] border border-amber-500/40 flex items-center justify-between gap-3";
+    codeCard.innerHTML = '<div class="text-left"><div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Kode Tiket</div><div id="v2-receipt-ticket-id" class="text-2xl font-black text-amber-400 tracking-wide">BB-00000</div></div>';
+
+    const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.className = "px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold transition cursor-pointer";
+    copyBtn.innerText = "Salin Kode";
+    copyBtn.onclick = () => {
+      const txt = (document.getElementById("v2-receipt-ticket-id")?.innerText || "").trim();
+      if (txt) navigator.clipboard?.writeText(txt);
+      if (typeof showToast === "function") showToast("Nomor tiket " + txt + " berhasil disalin!");
+    };
+    codeCard.appendChild(copyBtn);
+    box.appendChild(codeCard);
+
+    const sumBox = document.createElement("div");
+    sumBox.id = "v2-receipt-summary";
+    sumBox.className = "text-left p-3.5 rounded-2xl bg-white/[0.03] border border-white/[0.08] space-y-1.5 text-xs text-slate-300";
+    box.appendChild(sumBox);
+
+    const btnRow = document.createElement("div");
+    btnRow.className = "flex items-center gap-2.5 pt-1";
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "flex-1 py-2.5 px-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 text-xs font-bold cursor-pointer transition";
+    closeBtn.innerText = "Tutup";
+    closeBtn.onclick = () => ov.classList.add("hidden");
+
+    const trackBtn = document.createElement("button");
+    trackBtn.type = "button";
+    trackBtn.className = "flex-1 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-extrabold shadow-lg shadow-amber-500/25 cursor-pointer transition";
+    trackBtn.innerText = "Pantau Request Saya";
+    trackBtn.onclick = () => {
+      ov.classList.add("hidden");
+      if (typeof window.goV2Page === "function") window.goV2Page("board");
+      if (typeof window.switchV2BoardMode === "function") window.switchV2BoardMode("my_requests");
+    };
+
+    btnRow.appendChild(closeBtn);
+    btnRow.appendChild(trackBtn);
+    box.appendChild(btnRow);
+    ov.appendChild(box);
+    document.body.appendChild(ov);
+  }
+
+  window.showV2TicketReceipt = function(ticketObj) {
+    ensureReceiptModal();
+    const modal = document.getElementById("v2-ticket-receipt-modal");
+    const idEl = document.getElementById("v2-receipt-ticket-id");
+    const sumEl = document.getElementById("v2-receipt-summary");
+    if (!modal || !idEl) return;
+
+    const tid = ticketObj.id || ticketObj.noTiket || "BB-BARU";
+    idEl.innerText = tid;
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(getV2ScopedStorageKey("dh_my_tickets")) || "[]");
+      if (tid && !saved.includes(tid)) {
+        saved.push(tid);
+        localStorage.setItem(getV2ScopedStorageKey("dh_my_tickets"), JSON.stringify(saved));
+      }
+    } catch (e) {}
+
+    if (sumEl) {
+      sumEl.innerHTML =
+        '<div class="flex justify-between"><span class="text-slate-400">Jenis Konten</span><span class="font-bold text-white">' + (ticketObj.jenisKonten || "-") + '</span></div>' +
+        '<div class="flex justify-between"><span class="text-slate-400">Deadline</span><span class="font-bold text-amber-300">' + (ticketObj.deadline || "-") + '</span></div>' +
+        '<div class="flex justify-between"><span class="text-slate-400">Prioritas</span><span class="font-bold text-white">' + (ticketObj.urgency || "-") + '</span></div>';
+    }
+    modal.classList.remove("hidden");
+  };
+
+  let prevCount = null;
+  let waitingServerTicket = false;
+  document.addEventListener("submit", (e) => {
+    if (e.target && e.target.id === "request-form") {
+      waitingServerTicket = true;
+      prevCount = Array.isArray(allTickets) ? allTickets.length : 0;
+    }
+  }, true);
+
+  setInterval(() => {
+    if (waitingServerTicket && Array.isArray(allTickets) && prevCount !== null && allTickets.length > prevCount) {
+      waitingServerTicket = false;
+      const newest = allTickets[allTickets.length - 1];
+      if (newest) window.showV2TicketReceipt(newest);
+    }
+  }, 500);
+})();
+
+
+(function setupRequesterMyRequestsView() {
+  if (window.__reqPart2Done) return;
+  window.__reqPart2Done = true;
+
+  function getUser() {
+    let u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+    if (!u) {
+      try { u = JSON.parse(localStorage.getItem("designhub_user") || sessionStorage.getItem("designhub_user") || "null"); } catch (e) {}
+    }
+    return u;
+  }
+
+  function ensureContainerAndButtons() {
+    const desksGrid = document.getElementById("v2-team-desks-grid");
+    if (desksGrid && !document.getElementById("v2-my-requests-container")) {
+      const c = document.createElement("div");
+      c.id = "v2-my-requests-container";
+      c.className = "hidden max-w-7xl mx-auto px-4 sm:px-6 pb-12 space-y-6";
+      desksGrid.insertAdjacentElement("afterend", c);
+    }
+
+    const bar = document.getElementById("v2-desk-hub-bar");
+    if (!bar) return;
+    const pillGroup = bar.querySelector("div:first-child");
+    if (pillGroup && !document.getElementById("v2-mode-myreq-btn")) {
+      const myBtn = document.createElement("button");
+      myBtn.type = "button";
+      myBtn.id = "v2-mode-myreq-btn";
+      myBtn.innerText = "Request Saya";
+      myBtn.className = "px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white transition cursor-pointer";
+      myBtn.onclick = () => window.switchV2BoardMode("my_requests");
+      pillGroup.insertBefore(myBtn, pillGroup.firstChild);
+    }
+
+    if (!document.getElementById("v2-quick-new-req-btn")) {
+      const qBtn = document.createElement("button");
+      qBtn.type = "button";
+      qBtn.id = "v2-quick-new-req-btn";
+      qBtn.className = "px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-extrabold shadow-lg shadow-amber-500/20 transition cursor-pointer";
+      qBtn.innerText = "+ Buat Request Baru";
+      qBtn.onclick = () => { if (typeof window.goV2Page === "function") window.goV2Page("request"); };
+      bar.appendChild(qBtn);
+    }
+  }
+
+  window.__v2MyReqFilter = window.__v2MyReqFilter || "ALL";
+
+  window.setV2MyReqFilter = function(flt) {
+    window.__v2MyReqFilter = flt;
+    window.renderV2MyRequestsDashboard();
+  };
+
+  window.renderV2MyRequestsDashboard = function() {
+    ensureContainerAndButtons();
+    const wrap = document.getElementById("v2-my-requests-container");
+    if (!wrap || !Array.isArray(allTickets)) return;
+
+    const u = getUser();
+    const userName = String((u && (u.nama || u.username)) || "").trim().toLowerCase();
+    const userDiv = String((u && u.divisi) || "").trim().toLowerCase();
+
+    let savedIds = [];
+    let savedEmails = [];
+    try { savedIds = JSON.parse(localStorage.getItem(getV2ScopedStorageKey("dh_my_tickets")) || "[]"); } catch (e) {}
+    try { savedEmails = JSON.parse(localStorage.getItem(getV2ScopedStorageKey("dh_my_emails")) || "[]"); } catch (e) {}
+
+    const myTickets = allTickets.filter(t => {
+      const tid = String(t.ticket_id || t.id || "").trim();
+      const emailPemohon = String(t.email || "").trim().toLowerCase();
+      const divisi = String(t.divisi || "").trim().toLowerCase();
+
+      if (tid && savedIds.includes(tid)) return true;
+      if (emailPemohon && savedEmails.some(em => emailPemohon === em || emailPemohon.includes(em))) return true;
+      const uLogin = String((u && u.username) || "").trim().toLowerCase();
+      const briefTxt = String(t.brief || "").toLowerCase();
+      if (userName && emailPemohon && emailPemohon.includes(userName)) return true;
+      if (uLogin && (emailPemohon.includes(uLogin) || briefTxt.includes("[req:" + uLogin + "]"))) return true;
+      if (userDiv && divisi && (divisi === userDiv || divisi.includes(userDiv) || userDiv.includes(divisi))) return true;
+      return false;
+    });
+
+    // Klasifikasikan setiap tiket ke 4 kategori status + Canceled
+    const classifyTicket = (t) => {
+      const prog = String(t.progress || "Belum Dikerjakan");
+      const pic = String(t.pic || "").trim();
+      const hasPic = pic !== "" && pic !== "-" && !/belum|unassigned|none|null/i.test(pic);
+      if (/cancel|batal/i.test(prog)) return "CANCELED";
+      if (/selesai|done/i.test(prog)) return "DONE";
+      if (/revisi|preview|acc/i.test(prog)) return "REVISION";
+      if (hasPic || (/progress|sedang dikerjakan/i.test(prog) && !/belum/i.test(prog))) return "ON_PROGRESS";
+      return "UNASSIGNED";
+    };
+
+    const countAll = myTickets.length;
+    const countUnassigned = myTickets.filter(t => classifyTicket(t) === "UNASSIGNED").length;
+    const countProgress = myTickets.filter(t => classifyTicket(t) === "ON_PROGRESS").length;
+    const countRevision = myTickets.filter(t => classifyTicket(t) === "REVISION").length;
+    const countDone = myTickets.filter(t => classifyTicket(t) === "DONE").length;
+
+    const curFilter = window.__v2MyReqFilter || "ALL";
+    const visibleTickets = curFilter === "ALL"
+      ? myTickets
+      : myTickets.filter(t => classifyTicket(t) === curFilter);
+
+    wrap.innerHTML = "";
+
+    // 5 Kartu Filter Interaktif (Semua, Unassigned, On Progress, Revision, Done)
+    const statItems = [
+      { key: "ALL", label: "Semua Request", count: countAll, badge: "Semua", numCls: "text-white", badgeCls: "bg-white/10 text-slate-200 border-white/20" },
+      { key: "UNASSIGNED", label: "Unassigned", count: countUnassigned, badge: "Antrean", numCls: "text-slate-200", badgeCls: "bg-slate-500/15 text-slate-300 border-slate-500/30" },
+      { key: "ON_PROGRESS", label: "On Progress", count: countProgress, badge: "Dikerjakan", numCls: "text-amber-400", badgeCls: "bg-amber-500/15 text-amber-300 border-amber-500/35" },
+      { key: "REVISION", label: "Revision", count: countRevision, badge: "Preview", numCls: "text-orange-400", badgeCls: "bg-orange-500/15 text-orange-300 border-orange-500/35" },
+      { key: "DONE", label: "Done", count: countDone, badge: "Selesai", numCls: "text-emerald-400", badgeCls: "bg-emerald-500/15 text-emerald-300 border-emerald-500/35" }
+    ];
+
+    const statsGrid = document.createElement("div");
+    statsGrid.className = "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5";
+
+    statItems.forEach(st => {
+      const isSelected = curFilter === st.key;
+      const btnCard = document.createElement("button");
+      btnCard.type = "button";
+      btnCard.onclick = () => window.setV2MyReqFilter(st.key);
+      btnCard.className = "ticket-card p-4 text-left flex flex-col justify-between gap-2 cursor-pointer transition " +
+        (isSelected ? "ring-2 ring-amber-400/80 bg-amber-500/15" : "opacity-85 hover:opacity-100");
+      if (isSelected) btnCard.setAttribute("data-v2-myreq-active", "1");
+
+      btnCard.innerHTML =
+        '<div class="flex items-center justify-between gap-2 w-full">' +
+          '<span class="text-xs text-slate-300 font-bold">' + st.label + '</span>' +
+          '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ' + st.badgeCls + '">' + st.badge + '</span>' +
+        '</div>' +
+        '<div class="text-2xl font-black ' + st.numCls + '">' + st.count + '</div>';
+      statsGrid.appendChild(btnCard);
+    });
+    wrap.appendChild(statsGrid);
+
+    if (visibleTickets.length === 0) {
+      const emptyBox = document.createElement("div");
+      emptyBox.className = "ticket-card p-10 text-center space-y-2";
+      emptyBox.innerHTML = '<div class="text-sm font-bold text-white">Tidak ada request pada kategori ini</div><p class="text-xs text-slate-400">Pilih kartu status lain di atas atau klik <strong>+ Buat Request Baru</strong> untuk mengajukan desain.</p>';
+      wrap.appendChild(emptyBox);
+      return;
+    }
+
+    const cardsGrid = document.createElement("div");
+    cardsGrid.className = "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4";
+    const statusLabels = ["1. Unassigned (Antrean)", "2. On Progress", "3. Revision / Preview", "4. Done (Selesai)"];
+
+    [...visibleTickets].reverse().forEach(t => {
+      const tid = String(t.ticket_id || t.id || "-").trim();
+      const prog = String(t.progress || "Belum Dikerjakan");
+      const pic = String(t.pic || "").trim();
+      const hasPic = pic !== "" && pic !== "-" && !/belum|unassigned|none|null/i.test(pic);
+      const dl = t.deadline || "-";
+      const judul = String(t.brief || t.jenis_konten || "Request Desain").trim();
+      const jenis = String(t.jenis_konten || "-").trim();
+      const outLinks = typeof window.extractTicketOutputLinks === "function" ? window.extractTicketOutputLinks(t) : [];
+      const cat = classifyTicket(t);
+
+      let stepNum = 1;
+      if (cat === "CANCELED") stepNum = 0;
+      else if (cat === "DONE") stepNum = 4;
+      else if (cat === "REVISION") stepNum = 3;
+      else if (cat === "ON_PROGRESS") stepNum = 2;
+
+      const bars = cat === "CANCELED"
+        ? '<span class="h-1.5 w-full rounded-full bg-rose-500/50"></span>'
+        : [1, 2, 3, 4].map(n =>
+            '<span class="h-1.5 flex-1 rounded-full ' + (n <= stepNum ? 'bg-amber-400' : 'bg-white/10') + '"></span>'
+          ).join("");
+
+      const card = document.createElement("div");
+      card.className = "ticket-card p-5 space-y-3.5 flex flex-col justify-between cursor-pointer group";
+      card.setAttribute("data-v2-req-tid", tid);
+
+      card.innerHTML =
+        '<div class="flex items-center justify-between gap-2">' +
+          '<span class="px-2.5 py-1 rounded-lg font-mono text-xs font-extrabold bg-amber-500/15 text-amber-300 border border-amber-500/35">' + tid + '</span>' +
+          '<span class="text-[11px] font-bold text-amber-300/90">DL: ' + dl + '</span>' +
+        '</div>' +
+        '<div class="space-y-1.5">' +
+          '<div class="text-[11px] font-semibold text-slate-400">' + (t.divisi || "-") + ' • ' + jenis + '</div>' +
+          '<div class="text-xs text-slate-200 leading-relaxed line-clamp-3 bg-white/[0.03] p-2.5 rounded-xl border border-white/[0.06]">' + judul + '</div>' +
+        '</div>' +
+        '<div class="space-y-2 pt-2 border-t border-white/[0.08]">' +
+          '<div class="flex items-center justify-between text-[11px]">' +
+            '<span class="font-bold ' + (cat === "CANCELED" ? "text-rose-400" : "text-amber-300") + '">' + (cat === "CANCELED" ? "Dibatalkan (Canceled)" : statusLabels[stepNum - 1]) + '</span>' +
+            '<span class="text-slate-400">PIC: <strong class="text-white">' + (hasPic ? pic : "Menunggu") + '</strong></span>' +
+          '</div>' +
+          '<div class="flex items-center gap-1.5">' + bars + '</div>' +
+          (outLinks.length > 0
+            ? '<div class="pt-1"><a href="' + outLinks[0] + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-flex items-center justify-center w-full py-2 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/45 text-emerald-300 text-xs font-extrabold transition">Buka File Hasil Desain ↗</a></div>'
+            : '') +
+          '<div class="text-[11px] font-bold text-amber-400 pt-0.5 group-hover:translate-x-1 transition">Klik untuk lihat detail & progres ↗</div>' +
+        '</div>';
+      cardsGrid.appendChild(card);
+    });
+
+    wrap.appendChild(cardsGrid);
+  };
+
+  const prevSwitch = window.switchV2BoardMode;
+  window.switchV2BoardMode = function(mode) {
+    ensureContainerAndButtons();
+    const myView = document.getElementById("v2-my-requests-container");
+    const desksGrid = document.getElementById("v2-team-desks-grid");
+    const ticketsGrid = document.getElementById("ticket-grid");
+    const btnMy = document.getElementById("v2-mode-myreq-btn");
+    const btnDesks = document.getElementById("v2-mode-desks-btn");
+    const btnAll = document.getElementById("v2-mode-all-btn");
+
+    const activePill = "px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500 text-zinc-950 shadow transition cursor-pointer";
+    const idlePill = "px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white transition cursor-pointer";
+
+    if (mode === "my_requests") {
+      window.__v2BoardMode = "my_requests";
+      document.body.classList.remove("v2-mode-all-active");
+      window.renderV2MyRequestsDashboard();
+      if (myView) myView.classList.remove("hidden");
+      if (desksGrid) desksGrid.classList.add("hidden");
+      if (ticketsGrid) ticketsGrid.classList.add("hidden");
+      if (btnMy) btnMy.className = activePill;
+      if (btnDesks) btnDesks.className = idlePill;
+      if (btnAll) btnAll.className = idlePill;
+      document.getElementById("v2-back-to-desks-btn")?.classList.add("hidden");
+      const bc = document.getElementById("v2-bc-lbl");
+      if (bc) bc.innerText = "Request Saya";
+    } else {
+      if (myView) myView.classList.add("hidden");
+      if (btnMy) btnMy.className = idlePill;
+      if (typeof prevSwitch === "function") prevSwitch(mode);
+    }
+  };
+
+  setInterval(() => {
+    ensureContainerAndButtons();
+    if (!window.__reqInitialModeSet && Array.isArray(allTickets) && allTickets.length > 0) {
+      window.__reqInitialModeSet = true;
+      const u = getUser();
+      if (u && String(u.role || "").trim().toUpperCase() === "REQUESTER") {
+        window.switchV2BoardMode("my_requests");
+      }
+    }
+  }, 500);
+})();
+
+
+(function syncNativeReceiptAndRequesterEmail() {
+  if (window.__nativeReceiptBound) return;
+  window.__nativeReceiptBound = true;
+
+  // Catat email pemohon yang diketik di Form Request agar akun Requester otomatis mengenali tiketnya
+  document.addEventListener("submit", (e) => {
+    const form = e.target;
+    if (!form) return;
+    const emailInp = form.querySelector('input[type="email"], input[placeholder*="gmail"], input[placeholder*="email"]');
+    if (emailInp && emailInp.value) {
+      const em = emailInp.value.trim().toLowerCase();
+      try {
+        const emails = JSON.parse(localStorage.getItem(getV2ScopedStorageKey("dh_my_emails")) || "[]");
+        if (!emails.includes(em)) {
+          emails.push(em);
+          localStorage.setItem(getV2ScopedStorageKey("dh_my_emails"), JSON.stringify(emails));
+        }
+      } catch (err) {}
+    }
+  }, true);
+
+  // Perbarui isi modal "Brief Berhasil Terkirim!" begitu tiket terbaru dari server terbaca
+  setInterval(() => {
+    const allModals = Array.from(document.querySelectorAll(".fixed.inset-0:not(.hidden)"));
+    const successModal = allModals.find(m => /Brief Berhasil Terkirim/i.test(m.innerText || ""));
+    if (!successModal || !Array.isArray(allTickets) || allTickets.length === 0) return;
+
+    // Ambil tiket paling baru (urutan terakhir atau ID BB terbesar)
+    const sortedById = [...allTickets].sort((a, b) => {
+      const na = parseInt(String(a.ticket_id || a.id || "0").replace(/\D/g, ""), 10) || 0;
+      const nb = parseInt(String(b.ticket_id || b.id || "0").replace(/\D/g, ""), 10) || 0;
+      return nb - na;
+    });
+    const latest = sortedById[0];
+    const tid = latest ? String(latest.ticket_id || latest.id || "").trim() : "";
+    if (!tid) return;
+
+    // Simpan ID tiket terbaru ke riwayat akun
+    try {
+      const saved = JSON.parse(localStorage.getItem(getV2ScopedStorageKey("dh_my_tickets")) || "[]");
+      if (!saved.includes(tid)) {
+        saved.push(tid);
+        localStorage.setItem(getV2ScopedStorageKey("dh_my_tickets"), JSON.stringify(saved));
+      }
+    } catch (e) {}
+
+    // Sisipkan kotak Nomor Tiket + Tombol Salin tepat di atas ringkasan Divisi/Jenis Konten
+    let ticketBanner = successModal.querySelector("#v2-inline-ticket-no");
+    if (!ticketBanner) {
+      const titleEl = Array.from(successModal.querySelectorAll("h2, h3, div")).find(el => el.innerText.trim() === "Brief Berhasil Terkirim!");
+      if (titleEl && titleEl.parentElement) {
+        ticketBanner = document.createElement("div");
+        ticketBanner.id = "v2-inline-ticket-no";
+        ticketBanner.className = "mt-4 p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-between gap-3 text-left";
+        ticketBanner.innerHTML =
+          '<div><div class="text-[10px] uppercase tracking-wider text-amber-300/80 font-bold">Nomor Tiket Anda</div><div class="text-xl font-black text-amber-400 tracking-wide" id="v2-inline-tid-val">' + tid + '</div></div>' +
+          '<button type="button" id="v2-inline-copy-btn" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-extrabold cursor-pointer transition">Salin Kode</button>';
+        titleEl.parentElement.insertAdjacentElement("afterend", ticketBanner);
+
+        ticketBanner.querySelector("#v2-inline-copy-btn").onclick = () => {
+          const val = document.getElementById("v2-inline-tid-val")?.innerText || tid;
+          navigator.clipboard?.writeText(val);
+          if (typeof showToast === "function") showToast("Nomor tiket " + val + " berhasil disalin!");
+        };
+      }
+    } else {
+      const valEl = ticketBanner.querySelector("#v2-inline-tid-val");
+      if (valEl && valEl.innerText !== tid) valEl.innerText = tid;
+    }
+
+    // Arahkan tombol "Lihat Board Antrean" agar langsung membuka tab Request Saya untuk Requester
+    const actionBtn = Array.from(successModal.querySelectorAll("button")).find(b => /Lihat Board Antrean/i.test(b.innerText || ""));
+    if (actionBtn && !actionBtn.dataset.v2Bound) {
+      actionBtn.dataset.v2Bound = "1";
+      actionBtn.addEventListener("click", () => {
+        setTimeout(() => {
+          if (typeof window.switchV2BoardMode === "function") window.switchV2BoardMode("my_requests");
+        }, 120);
+      });
+    }
+  }, 300);
+})();
+
+
+document.addEventListener("submit", (e) => {
+  if (e.target && e.target.id === "request-form") {
+    setTimeout(() => { if (typeof loadTickets === "function") loadTickets(); }, 1500);
+    setTimeout(() => { if (typeof loadTickets === "function") loadTickets(); }, 3000);
+  }
+}, true);
+
+
+
+
+(function bindMyReqCardClickDelegation() {
+  if (window.__myReqCardClickBound) return;
+  window.__myReqCardClickBound = true;
+
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("a")) return;
+    const card = e.target.closest("[data-v2-req-tid]");
+    if (!card) return;
+    const tid = String(card.getAttribute("data-v2-req-tid") || "").trim();
+    if (!tid) return;
+
+    // 1. Coba panggil openBriefModal bawaan dulu
+    try {
+      if (typeof openBriefModal === "function") {
+        openBriefModal(tid);
+        const bm = document.getElementById("brief-modal");
+        if (bm && !bm.classList.contains("hidden")) return;
+      }
+    } catch (err) {}
+
+    // 2. Fallback mandiri 100% pasti terbuka jika #brief-modal berbeda ID
+    const t = Array.isArray(allTickets) ? allTickets.find(x => String(x.ticket_id || x.id) === tid) : null;
+    if (!t) return;
+
+    let ov = document.getElementById("v2-req-detail-fallback");
+    if (!ov) {
+      ov = document.createElement("div");
+      ov.id = "v2-req-detail-fallback";
+      ov.className = "fixed inset-0 z-[990] flex items-center justify-center p-4 bg-black/75 backdrop-blur-xl";
+      ov.onclick = (ev) => { if (ev.target === ov) ov.classList.add("hidden"); };
+      document.body.appendChild(ov);
+    }
+
+    const outLinks = typeof window.extractTicketOutputLinks === "function" ? window.extractTicketOutputLinks(t) : [];
+    const prog = String(t.progress || "Belum Dikerjakan");
+    const pic = String(t.pic || "Belum Di-assign");
+
+    ov.innerHTML =
+      '<div class="w-full max-w-lg rounded-3xl bg-[#14141B]/95 border border-white/15 border-t-white/30 p-6 space-y-4 shadow-2xl text-left">' +
+        '<div class="flex items-center justify-between gap-2">' +
+          '<div class="flex items-center gap-2">' +
+            '<span class="px-2.5 py-1 rounded-lg font-mono text-xs font-extrabold bg-amber-500/15 text-amber-300 border border-amber-500/35">' + tid + '</span>' +
+            '<span class="px-2.5 py-0.5 rounded-md text-xs font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">' + (t.urgency || "Normal") + '</span>' +
+          '</div>' +
+          '<button type="button" onclick="document.getElementById(\'v2-req-detail-fallback\').classList.add(\'hidden\')" class="w-8 h-8 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 flex items-center justify-center cursor-pointer">✕</button>' +
+        '</div>' +
+        '<div>' +
+          '<h3 class="text-base font-extrabold text-white">' + (t.divisi || "-") + ' • ' + (t.jenis_konten || "-") + '</h3>' +
+          '<p class="text-xs text-slate-400 mt-0.5">PIC: <strong class="text-white">' + pic + '</strong> | Deadline: <strong class="text-amber-300">' + (t.deadline || "-") + '</strong></p>' +
+        '</div>' +
+        '<div class="p-3.5 rounded-2xl bg-white/[0.04] border border-white/[0.1] space-y-2">' +
+          '<div class="flex items-center justify-between text-xs"><span class="text-slate-400 font-semibold">Status Pengerjaan</span><span class="font-extrabold text-amber-300">' + prog + '</span></div>' +
+          (outLinks.length > 0
+            ? '<div class="pt-1 flex flex-wrap gap-2">' + outLinks.map((u, i) => '<a href="' + u + '" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/45 text-emerald-300 text-xs font-extrabold">Buka File Hasil ' + (outLinks.length > 1 ? (i + 1) : "Desain") + ' ↗</a>').join("") + '</div>'
+            : '<div class="text-[11px] text-slate-400">Link hasil desain akan muncul di sini setelah diunggah oleh PIC desainer.</div>') +
+        '</div>' +
+        '<div class="space-y-1.5">' +
+          '<div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Detail Brief & Copywriting</div>' +
+          '<div class="p-3.5 rounded-2xl bg-white/[0.03] border border-white/[0.08] text-xs text-slate-200 whitespace-pre-wrap max-h-48 overflow-y-auto">' + (t.brief || "-") + '</div>' +
+        '</div>' +
+        '<div class="grid grid-cols-2 gap-2.5 pt-1">' +
+          (t.link_asset && /^https?:\/\//i.test(String(t.link_asset).trim())
+            ? '<a href="' + String(t.link_asset).trim().split(/\s+/)[0] + '" target="_blank" rel="noopener noreferrer" class="py-2.5 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-center text-xs font-bold text-white">Buka Asset ↗</a>'
+            : '<div class="py-2.5 px-3 rounded-xl bg-white/[0.03] border border-white/10 text-center text-xs text-slate-500">Tidak Ada Asset</div>') +
+          (t.link_referensi && /^https?:\/\//i.test(String(t.link_referensi).trim())
+            ? '<a href="' + String(t.link_referensi).trim().split(/\s+/)[0] + '" target="_blank" rel="noopener noreferrer" class="py-2.5 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-center text-xs font-bold text-white">Buka Referensi ↗</a>'
+            : '<div class="py-2.5 px-3 rounded-xl bg-white/[0.03] border border-white/10 text-center text-xs text-slate-500">Tidak Ada Referensi</div>') +
+        '</div>' +
+      '</div>';
+    ov.classList.remove("hidden");
+  });
+})();
+
+
+(function applyRequesterRoleRestrictions() {
+  if (window.__reqRestrictBound) return;
+  window.__reqRestrictBound = true;
+
+  function isReqUser() {
+    let u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+    if (!u) {
+      try { u = JSON.parse(localStorage.getItem("designhub_user") || sessionStorage.getItem("designhub_user") || "null"); } catch (e) {}
+    }
+    return u && String(u.role || "").trim().toUpperCase() === "REQUESTER";
+  }
+
+  function enforceRestrictions() {
+  document.body.classList.toggle("v2-role-requester", isReqUser());
+
+  const myReqTabBtn = document.getElementById("v2-mode-myreq-btn");
+  const quickReqCta = document.getElementById("v2-quick-new-req-btn");
+  if (!isReqUser()) {
+    if (myReqTabBtn) myReqTabBtn.style.display = "none";
+    if (quickReqCta) quickReqCta.style.display = "none";
+    if (window.__v2BoardMode === "my_requests" && typeof window.switchV2BoardMode === "function") {
+      window.switchV2BoardMode("desks");
+    }
+  } else {
+    if (myReqTabBtn) myReqTabBtn.style.display = "";
+    if (quickReqCta) quickReqCta.style.display = "";
+  }
+
+    if (!isReqUser()) return;
+
+    // 1. Sembunyikan menu Monthly Report di sidebar kiri
+    const repBtn = document.getElementById("v2-t-report");
+    if (repBtn) repBtn.style.display = "none";
+
+    // Ubah label "Board Desainer" di sidebar kiri menjadi "Request Saya"
+    const boardLbl = document.querySelector("#v2-t-board .v2-lbl");
+    if (boardLbl && boardLbl.innerText !== "Request Saya") {
+      boardLbl.innerText = "Request Saya";
+    }
+
+    // 2. Sembunyikan tombol tab "Meja Tim" di bar atas
+    const desksBtn = document.getElementById("v2-mode-desks-btn");
+    if (desksBtn) desksBtn.style.display = "none";
+
+    // 3. Jika Requester mencoba membuka halaman Report atau mode Meja Tim, kembalikan ke Request Saya
+    const vRep = document.getElementById("view-report");
+    if (vRep && !vRep.classList.contains("hidden") && typeof window.goV2Page === "function") {
+      window.goV2Page("board");
+    }
+    if (window.__v2BoardMode === "desks" && typeof window.switchV2BoardMode === "function") {
+      window.switchV2BoardMode("my_requests");
+    }
+
+  // Khusus REQUESTER: sembunyikan baris filter atas saat di "Request Saya", tampilkan hanya saat di "Semua Tiket"
+  const radarEl = document.getElementById("radar-btn");
+  const hubBar = document.getElementById("v2-desk-hub-bar");
+  let filterRow = radarEl ? radarEl.parentElement : null;
+  while (filterRow && filterRow.parentElement && !filterRow.parentElement.contains(hubBar)) {
+    filterRow = filterRow.parentElement;
+  }
+  const advPanelEl = document.getElementById("adv-filter-panel");
+
+  if (filterRow) {
+    if (isReqUser() && window.__v2BoardMode !== "all") {
+      filterRow.style.display = "none";
+      if (advPanelEl) advPanelEl.style.display = "none";
+    } else {
+      filterRow.style.display = "";
+      if (advPanelEl && !advPanelEl.classList.contains("hidden")) advPanelEl.style.display = "";
+    }
+  }
+
+  }
+
+  enforceRestrictions();
+  setInterval(enforceRestrictions, 300);
+})();
+
+
+(function autoLaunchTourOncePerDevice() {
+  if (window.__v2AutoTourChecked) return;
+  window.__v2AutoTourChecked = true;
+
+  function isTourDoneLocally() {
+    try {
+      if (localStorage.getItem("designhub_v2_tour_done") === "1") return true;
+    } catch (e) {}
+    return document.cookie.split(";").some(c => c.trim() === "designhub_v2_tour_done=1");
+  }
+
+  // Pantau sampai layar login tertutup (user sudah masuk ke dashboard di laptopnya)
+  const waitLoginDone = setInterval(() => {
+    const loginScr = document.getElementById("login-screen");
+    const isLoggedIn = !loginScr || loginScr.classList.contains("hidden") || loginScr.offsetParent === null;
+    if (!isLoggedIn) return;
+
+    clearInterval(waitLoginDone);
+    if (!isTourDoneLocally()) {
+      setTimeout(() => {
+        if (!isTourDoneLocally() && typeof window.openV2BotTour === "function") {
+          window.openV2BotTour();
+        }
+      }, 800);
+    }
+  }, 500);
+})();
+
+
+(function hookResetPicFilterOnBoardMode() {
+  if (window.__resetPicOnModeBound) return;
+  window.__resetPicOnModeBound = true;
+
+  function resetToAllPic() {
+    if (typeof activeFilter !== "undefined" && activeFilter !== "Semua") {
+      if (typeof setPicFilter === "function") {
+        setPicFilter("Semua");
+      } else {
+        activeFilter = "Semua";
+        const lbl = document.getElementById("pic-dropdown-label") || document.querySelector("#pic-dropdown-btn span");
+        if (lbl) lbl.innerText = "Semua PIC";
+        if (typeof renderTickets === "function") renderTickets();
+      }
+    }
+  }
+
+  // Saat tombol tab "Meja Tim" atau "Semua Tiket" diklik langsung oleh user, reset filter PIC ke "Semua"
+  document.addEventListener("click", (e) => {
+    const modeBtn = e.target.closest("#v2-mode-desks-btn, #v2-mode-all-btn, #v2-back-to-desks-btn");
+    if (modeBtn) {
+      resetToAllPic();
+    }
+  }, true);
+})();
+
+
+(function migrateLegacyRequesterTickets() {
+  if (window.__legacyReqMigrated) return;
+  window.__legacyReqMigrated = true;
+
+  setInterval(() => {
+    let u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+    if (!u) {
+      try { u = JSON.parse(localStorage.getItem("designhub_user") || sessionStorage.getItem("designhub_user") || "null"); } catch (e) {}
+    }
+    if (!u || String(u.role || "").trim().toUpperCase() !== "REQUESTER") return;
+
+    const idKey = getV2ScopedStorageKey("dh_my_tickets");
+    const emKey = getV2ScopedStorageKey("dh_my_emails");
+
+    try {
+      const oldIds = JSON.parse(localStorage.getItem("dh_my_submitted_tickets") || "[]");
+      if (oldIds.length > 0) {
+        const curIds = JSON.parse(localStorage.getItem(idKey) || "[]");
+        const mergedIds = Array.from(new Set([...curIds, ...oldIds]));
+        localStorage.setItem(idKey, JSON.stringify(mergedIds));
+        localStorage.removeItem("dh_my_submitted_tickets");
+      }
+      const oldEms = JSON.parse(localStorage.getItem("dh_my_request_emails") || "[]");
+      if (oldEms.length > 0) {
+        const curEms = JSON.parse(localStorage.getItem(emKey) || "[]");
+        const mergedEms = Array.from(new Set([...curEms, ...oldEms]));
+        localStorage.setItem(emKey, JSON.stringify(mergedEms));
+        localStorage.removeItem("dh_my_request_emails");
+      }
+    } catch (e) {}
+  }, 600);
+})();
+
+
+document.addEventListener("submit", (e) => {
+  if (!e.target || e.target.id !== "request-form") return;
+  let u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+  if (!u) {
+    try { u = JSON.parse(localStorage.getItem("designhub_user") || sessionStorage.getItem("designhub_user") || "null"); } catch (err) {}
+  }
+  if (u && String(u.role || "").trim().toUpperCase() === "REQUESTER" && u.username) {
+    const briefArea = e.target.querySelector("textarea");
+    const tag = "[Req:" + String(u.username).trim().toLowerCase() + "]";
+    if (briefArea && briefArea.value && !briefArea.value.includes(tag)) {
+      briefArea.value = briefArea.value.trim() + "\n\n" + tag;
+    }
+  }
+}, true);
+
+
+window.__v2MyReqScope = window.__v2MyReqScope || "MINE";
+window.setV2MyReqScope = function(s) { window.__v2MyReqScope = s; window.renderV2MyRequestsDashboard(); };
+
+(function patchMineVsDivision() {
+  const origRender = window.renderV2MyRequestsDashboard;
+  if (typeof origRender !== "function" || origRender.__minePatched) return;
+
+  window.renderV2MyRequestsDashboard = function() {
+    const u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : JSON.parse(localStorage.getItem("designhub_user") || sessionStorage.getItem("designhub_user") || "null");
+    const uLogin = String((u && u.username) || "").trim().toLowerCase();
+    const uName = String((u && u.nama) || "").trim().toLowerCase();
+    let savedIds = [], savedEmails = [];
+    try { savedIds = JSON.parse(localStorage.getItem(getV2ScopedStorageKey("dh_my_tickets")) || "[]"); } catch (e) {}
+    try { savedEmails = JSON.parse(localStorage.getItem(getV2ScopedStorageKey("dh_my_emails")) || "[]"); } catch (e) {}
+
+    const checkMine = (t) => {
+      const tid = String(t.ticket_id || t.id || "").trim();
+      const em = String(t.email || "").trim().toLowerCase();
+      const br = String(t.brief || "").toLowerCase();
+      return (tid && savedIds.includes(tid)) || (em && savedEmails.includes(em)) ||
+        (uLogin && (em.split("@")[0] === uLogin || br.includes("[req:" + uLogin + "]"))) ||
+        (uName.length >= 4 && em.split("@")[0] === uName);
+    };
+
+    let rawDiv = String((u && u.divisi) || "").trim();
+    if (!rawDiv) {
+      try {
+        const m = JSON.parse(localStorage.getItem("dh_pending_reg_meta") || "null");
+        if (m && m.divisi) rawDiv = String(m.divisi).trim();
+      } catch (e) {}
+    }
+    if (!rawDiv && Array.isArray(allTickets)) {
+      const ownTicket = [...allTickets].reverse().find(x => checkMine(x) && x.divisi);
+      if (ownTicket) rawDiv = String(ownTicket.divisi).trim();
+    }
+    const uDiv = rawDiv.toLowerCase();
+
+    const origAll = allTickets;
+    if (window.__v2MyReqScope === "MINE") {
+      allTickets = origAll.filter(checkMine);
+    }
+    origRender.apply(this, arguments);
+    allTickets = origAll;
+
+    const wrap = document.getElementById("v2-my-requests-container");
+    if (!wrap) return;
+
+    const divTickets = origAll.filter(t => checkMine(t) || (uDiv && String(t.divisi || "").toLowerCase().includes(uDiv)));
+    const mineCount = divTickets.filter(checkMine).length;
+    const scp = window.__v2MyReqScope;
+
+    // scopeBar sudah digabung ke tab atas
+
+    wrap.querySelectorAll("[data-v2-req-tid]").forEach(card => {
+      const tid = card.getAttribute("data-v2-req-tid");
+      const tObj = origAll.find(x => String(x.ticket_id || x.id) === tid);
+      const topRow = card.querySelector("div:first-child");
+      if (tObj && topRow && !topRow.querySelector(".v2-owner-tag")) {
+        const isMine = checkMine(tObj);
+        const tag = document.createElement("span");
+        tag.className = "v2-owner-tag px-2 py-0.5 rounded-md text-[10px] font-extrabold " + (isMine ? "bg-amber-500/25 text-amber-200 border border-amber-500/50" : "bg-white/[0.06] text-slate-300 border border-white/15");
+        tag.innerText = isMine ? "Milik Saya" : "Divisi";
+        topRow.insertBefore(tag, topRow.lastElementChild);
+      }
+    });
+  };
+  window.renderV2MyRequestsDashboard.__minePatched = true;
+})();
+
+
+(function unifyRequesterTopTabs() {
+  if (window.__v2UnifiedTabsDone) return;
+  window.__v2UnifiedTabsDone = true;
+
+  window.setV2RequesterTab = function(scp) {
+    window.__v2MyReqScope = scp;
+    window.switchV2BoardMode("my_requests");
+  };
+
+  setInterval(() => {
+    const u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+    const isReq = u && String(u.role || "").trim().toUpperCase() === "REQUESTER";
+    const bar = document.getElementById("v2-desk-hub-bar");
+    const myBtn = document.getElementById("v2-mode-myreq-btn");
+    const allBtn = document.getElementById("v2-mode-all-btn");
+    const wrap = document.getElementById("v2-my-requests-container");
+    if (!isReq || !bar || !myBtn) return;
+
+    // 1. Sembunyikan baris tumpukan kedua (Satu Divisi / Hanya Milik Saya) di dalam container
+    if (wrap && wrap.firstElementChild && wrap.firstElementChild.querySelector("button[onclick*='setV2MyReqScope']")) {
+      wrap.firstElementChild.style.display = "none";
+    }
+
+    // 2. Ubah tombol "Request Saya" menjadi "Milik Saya" & tambahkan tombol "Satu Divisi" sejajar di sebelahnya
+    myBtn.innerText = "Milik Saya";
+    myBtn.onclick = () => window.setV2RequesterTab("MINE");
+
+    let divBtn = document.getElementById("v2-mode-divreq-btn");
+    if (!divBtn && myBtn.parentElement) {
+      divBtn = document.createElement("button");
+      divBtn.type = "button";
+      divBtn.id = "v2-mode-divreq-btn";
+      divBtn.innerText = "Satu Divisi";
+      divBtn.onclick = () => window.setV2RequesterTab("DIVISION");
+      myBtn.insertAdjacentElement("afterend", divBtn);
+    }
+
+    // 3. Sinkronkan nyala aktif ketiga tab sejajar: Milik Saya | Satu Divisi | Semua Tiket
+    const activePill = "px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500 text-zinc-950 shadow transition cursor-pointer";
+    const idlePill = "px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white transition cursor-pointer";
+    const mode = window.__v2BoardMode;
+    const scp = window.__v2MyReqScope || "MINE";
+
+    myBtn.className = (mode === "my_requests" && scp === "MINE") ? activePill : idlePill;
+    if (divBtn) divBtn.className = (mode === "my_requests" && scp === "DIVISION") ? activePill : idlePill;
+    if (allBtn) allBtn.className = (mode === "all") ? activePill : idlePill;
+  }, 200);
+})();
+
+
+(function bindBotTanyaTimShortcut() {
+  if (window.__tanyaTimBound) return;
+  window.__tanyaTimBound = true;
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("#ai-guide-bubble button");
+    if (!btn) return;
+    if (/tanya tim/i.test(btn.innerText || "")) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      document.getElementById("ai-guide-bubble")?.classList.add("hidden");
+      if (typeof window.openV2ChatDrawer === "function") {
+        window.openV2ChatDrawer();
+      }
+    }
+  }, true);
+})();
+
+(function setupRequesterNotifications() {
+  if (window.__v2ReqNotifInstalled) return;
+  window.__v2ReqNotifInstalled = true;
+
+  function getReqUser() {
+    let u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+    if (!u) {
+      try {
+        const raw = localStorage.getItem("designhub_user") || sessionStorage.getItem("designhub_user");
+        if (raw) u = JSON.parse(raw);
+      } catch (e) {}
+    }
+    return u;
+  }
+
+  function isReqAccount(u) {
+    return u && String(u.role || "").trim().toUpperCase() === "REQUESTER";
+  }
+
+  function getMyScopedTickets(u) {
+    if (!Array.isArray(allTickets)) return [];
+    const uLogin = String((u && u.username) || "").trim().toLowerCase();
+    const uName = String((u && u.nama) || "").trim().toLowerCase();
+    const uDiv = String((u && u.divisi) || "").trim().toLowerCase();
+    let savedIds = [], savedEmails = [];
+    try { savedIds = JSON.parse(localStorage.getItem(getV2ScopedStorageKey("dh_my_tickets")) || "[]"); } catch (e) {}
+    try { savedEmails = JSON.parse(localStorage.getItem(getV2ScopedStorageKey("dh_my_emails")) || "[]"); } catch (e) {}
+
+    return allTickets.filter(t => {
+      const tid = String(t.ticket_id || t.id || "").trim();
+      const em = String(t.email || "").trim().toLowerCase();
+      const br = String(t.brief || "").toLowerCase();
+      const div = String(t.divisi || "").trim().toLowerCase();
+      const mine = (tid && savedIds.includes(tid)) || (em && savedEmails.includes(em)) ||
+        (uLogin && (em.split("@")[0] === uLogin || br.includes("[req:" + uLogin + "]"))) ||
+        (uName.length >= 4 && em.split("@")[0] === uName);
+      const sameDiv = uDiv !== "" && div !== "" && (div === uDiv || div.includes(uDiv) || uDiv.includes(div));
+      return mine || sameDiv;
+    }).reverse();
+  }
+
+  function describeTicketStatus(t) {
+    const prog = String(t.progress || "Belum Dikerjakan").trim();
+    const pic = String(t.pic || "").trim();
+    const hasPic = pic !== "" && pic !== "-" && !/belum|unassigned|none|null/i.test(pic);
+    if (/cancel|batal/i.test(prog)) {
+      return { label: "Dibatalkan", detail: "Pengajuan tiket dibatalkan", cls: "bg-rose-500/15 text-rose-300 border-rose-500/35" };
+    }
+    if (/selesai|done/i.test(prog)) {
+      return { label: "Selesai", detail: "Desain selesai oleh " + (hasPic ? pic : "Tim Desain"), cls: "bg-emerald-500/15 text-emerald-300 border-emerald-500/35" };
+    }
+    if (/revisi|preview|acc/i.test(prog)) {
+      return { label: "Preview / Revisi", detail: "Tahap review bersama " + (hasPic ? pic : "Tim Desain"), cls: "bg-orange-500/15 text-orange-300 border-orange-500/35" };
+    }
+    if (hasPic || (/progress|sedang dikerjakan/i.test(prog) && !/belum/i.test(prog))) {
+      return { label: "On Progress", detail: "Sedang dikerjakan oleh PIC: " + pic, cls: "bg-amber-500/15 text-amber-300 border-amber-500/35" };
+    }
+    return { label: "Menunggu PIC", detail: "Masuk antrean studio desain", cls: "bg-white/10 text-slate-300 border-white/20" };
+  }
+
+  function renderRequesterNotifPanel() {
+    const u = getReqUser();
+    if (!isReqAccount(u)) return;
+    const menu = document.getElementById("notif-dropdown-menu");
+    if (!menu) return;
+
+    const myList = getMyScopedTickets(u);
+    const seenKey = getV2ScopedStorageKey("dh_req_notif_seen");
+    let seenMap = {};
+    try { seenMap = JSON.parse(localStorage.getItem(seenKey) || "{}"); } catch (e) {}
+
+    let unreadCount = 0;
+    myList.forEach(t => {
+      const tid = String(t.ticket_id || t.id || "").trim();
+      const sig = String(t.pic || "") + "|" + String(t.progress || "");
+      if (tid && seenMap[tid] !== sig) unreadCount++;
+    });
+
+    // Sinkronkan angka badge notifikasi di sidebar kiri
+    const notifBtn = document.getElementById("v2-t-notif");
+    if (notifBtn) {
+      const badge = notifBtn.querySelector("span[id*=notif], span.bg-rose-500, span.bg-red-500");
+      if (badge) {
+        badge.innerText = String(unreadCount);
+        badge.classList.toggle("hidden", unreadCount === 0);
+      }
+    }
+
+    if (menu.classList.contains("hidden")) {
+      menu.dataset.lastReqSig = "";
+      return;
+    }
+    const curSig = myList.map(t => (t.ticket_id || t.id) + ":" + (t.pic || "") + ":" + (t.progress || "")).join("|");
+    if (menu.dataset.lastReqSig === curSig && menu.children.length > 0) return;
+    menu.dataset.lastReqSig = curSig;
+
+    // Tandai semua sebagai sudah dilihat setelah panel dibuka
+    const nextSeen = {};
+    myList.forEach(t => {
+      const tid = String(t.ticket_id || t.id || "").trim();
+      if (tid) nextSeen[tid] = String(t.pic || "") + "|" + String(t.progress || "");
+    });
+    try { localStorage.setItem(seenKey, JSON.stringify(nextSeen)); } catch (e) {}
+
+    menu.innerHTML = "";
+    const header = document.createElement("div");
+    header.className = "p-4 border-b border-white/10 flex items-center justify-between";
+    const hTitle = document.createElement("span");
+    hTitle.className = "text-xs font-extrabold text-white";
+    hTitle.innerText = "Update Progres Tiket";
+    const hCount = document.createElement("span");
+    hCount.className = "text-[11px] font-bold text-amber-400";
+    hCount.innerText = myList.length + " tiket";
+    header.append(hTitle, hCount);
+    menu.appendChild(header);
+
+    const listWrap = document.createElement("div");
+    listWrap.className = "max-h-96 overflow-y-auto divide-y divide-white/[0.08]";
+
+    if (myList.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "p-8 text-center text-xs text-slate-400";
+      empty.innerText = "Belum ada update progres tiket untuk akun Anda.";
+      listWrap.appendChild(empty);
+      menu.appendChild(listWrap);
+      return;
+    }
+
+    myList.slice(0, 20).forEach(t => {
+      const tid = String(t.ticket_id || t.id || "-").trim();
+      const sig = String(t.pic || "") + "|" + String(t.progress || "");
+      const isUnread = seenMap[tid] !== sig;
+      const st = describeTicketStatus(t);
+
+      const item = document.createElement("div");
+      item.className = "p-4 hover:bg-white/[0.05] transition cursor-pointer space-y-1.5 " + (isUnread ? "bg-amber-500/[0.06]" : "");
+      item.setAttribute("data-v2-req-tid", tid);
+      item.onclick = () => {
+        menu.classList.add("hidden");
+        if (typeof openBriefModal === "function") openBriefModal(tid);
+      };
+
+      const top = document.createElement("div");
+      top.className = "flex items-center justify-between gap-2";
+      const idWrap = document.createElement("div");
+      idWrap.className = "flex items-center gap-1.5";
+      const idSpan = document.createElement("span");
+      idSpan.className = "font-mono text-xs font-extrabold text-amber-400";
+      idSpan.innerText = tid;
+      idWrap.appendChild(idSpan);
+      if (isUnread) {
+        const newDot = document.createElement("span");
+        newDot.className = "px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-amber-500 text-zinc-950";
+        newDot.innerText = "BARU";
+        idWrap.appendChild(newDot);
+      }
+
+      const stBadge = document.createElement("span");
+      stBadge.className = "px-2 py-0.5 rounded-md text-[10px] font-bold border " + st.cls;
+      stBadge.innerText = st.label;
+      top.append(idWrap, stBadge);
+
+      const sub = document.createElement("div");
+      sub.className = "text-xs font-bold text-white";
+      sub.innerText = (t.divisi || "-") + " • " + (t.jenis_konten || "-");
+
+      const bot = document.createElement("div");
+      bot.className = "flex items-center justify-between text-[11px] text-slate-400 pt-0.5";
+      const detSpan = document.createElement("span");
+      detSpan.innerText = st.detail;
+      const linkHint = document.createElement("span");
+      linkHint.className = "text-amber-400 font-semibold";
+      linkHint.innerText = "Klik detail ↗";
+      bot.append(detSpan, linkHint);
+
+      item.append(top, sub, bot);
+      listWrap.appendChild(item);
+    });
+
+    menu.appendChild(listWrap);
+  }
+
+  setInterval(renderRequesterNotifPanel, 350);
+})();
+
+(function enableOptimisticCancelTicket() {
+  if (window.__optCancelBound) return;
+  window.__optCancelBound = true;
+
+  function applyLocalCancel(tid) {
+    if (!tid || !Array.isArray(allTickets)) return;
+    const tObj = allTickets.find(x => String(x.ticket_id || x.id) === String(tid));
+    if (tObj && !/cancel/i.test(String(tObj.progress || ""))) {
+      tObj.progress = "Canceled";
+      if (typeof renderTickets === "function") renderTickets();
+      if (typeof renderV2TeamDesks === "function") renderV2TeamDesks();
+      if (typeof renderV2MyRequestsDashboard === "function") renderV2MyRequestsDashboard();
+      if (typeof updateFilterCounts === "function") updateFilterCounts();
+    }
+  }
+
+  // Tangkap klik tombol konfirmasi Cancel pada modal pembatalan atau kartu tiket
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    const txt = (btn.innerText || "").trim();
+    const onclickAttr = btn.getAttribute("onclick") || "";
+
+    // Jika tombol adalah konfirmasi cancel tiket (mengandung ID BB-xxxxx atau berada di dalam modal cancel)
+    const idMatch = (onclickAttr + " " + (btn.closest(".fixed")?.innerText || "")).match(/BB-\d+/i);
+    if (idMatch && /ya,\s*cancel|konfirmasi cancel|batalkan tiket|cancel tiket/i.test(txt)) {
+      applyLocalCancel(idMatch[0].toUpperCase());
+    }
+  }, true);
+
+  // Tangkap juga jika konfirmasi cancel dikirim lewat form submit di modal cancel
+  document.addEventListener("submit", (e) => {
+    const form = e.target;
+    if (!form) return;
+    const modalText = form.closest(".fixed")?.innerText || form.innerText || "";
+    const idMatch = modalText.match(/BB-\d+/i);
+    if (idMatch && /cancel|batalkan/i.test(modalText)) {
+      applyLocalCancel(idMatch[0].toUpperCase());
     }
   }, true);
 })();
