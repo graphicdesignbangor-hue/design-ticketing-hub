@@ -298,46 +298,35 @@ function openBriefModal(ticketId) {
   } else {
     sisaEl.classList.add("hidden");
   }
-  // Tampilkan Status Pengerjaan & Link Hasil Desain (jika sudah diunggah desainer)
-  if (briefEl && briefEl.parentElement) {
-    let statusBox = document.getElementById("v2-modal-output-status-box");
-    if (!statusBox) {
-      statusBox = document.createElement("div");
-      statusBox.id = "v2-modal-output-status-box";
-      statusBox.className = "mb-4 p-4 rounded-2xl bg-white/[0.04] border border-white/[0.12] space-y-2.5";
-      briefEl.parentElement.insertBefore(statusBox, briefEl.parentElement.firstChild);
-    }
-    const progTxt = String(t.progress || "Belum Dikerjakan");
-    const outLinks = window.extractTicketOutputLinks(t);
-    const isDone = /selesai|done/i.test(progTxt);
-    const isRev = /revisi|preview/i.test(progTxt);
-
-    let badgeCls = "bg-amber-500/15 text-amber-300 border-amber-500/35";
-    if (isDone) badgeCls = "bg-emerald-500/15 text-emerald-300 border-emerald-500/35";
-    else if (isRev) badgeCls = "bg-orange-500/15 text-orange-300 border-orange-500/35";
-
-    let linksHTML = "";
-    if (outLinks.length > 0) {
-      linksHTML = '<div class="flex flex-wrap gap-2 pt-1">' +
-        outLinks.map((u, idx) =>
-          '<a href="' + u + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/45 text-emerald-300 text-xs font-extrabold transition">Buka File Hasil ' + (outLinks.length > 1 ? (idx + 1) : "Desain") + ' ↗</a>'
-        ).join("") +
-      '</div>';
-    } else {
-      linksHTML = '<div class="text-[11px] text-slate-400">' +
-        (isDone
-          ? 'Status tiket sudah <strong>Selesai</strong>. Jika link file hasil belum tertaut di kolom hasil, silakan hubungi PIC <strong>' + (t.pic || "Desainer") + '</strong> via Live Chat.'
-          : 'File hasil desain akan muncul otomatis di sini setelah desainer menyelesaikan pengerjaan.') +
-      '</div>';
-    }
-
-    statusBox.innerHTML =
-      '<div class="flex items-center justify-between gap-2">' +
-        '<span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Status Pengerjaan</span>' +
-        '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ' + badgeCls + '">' + progTxt + '</span>' +
-      '</div>' + linksHTML;
-  }
   const briefEl = document.getElementById("modal-brief");
+  try {
+    if (briefEl) {
+      let statusBox = document.getElementById("v2-modal-output-status-box");
+      if (!statusBox) {
+        statusBox = document.createElement("div");
+        statusBox.id = "v2-modal-output-status-box";
+        statusBox.className = "mb-4 p-4 rounded-2xl bg-white/[0.04] border border-white/[0.12] space-y-2.5";
+        briefEl.insertAdjacentElement("beforebegin", statusBox);
+      }
+      const progTxt = String(t.progress || "Belum Dikerjakan");
+      const outLinks = typeof window.extractTicketOutputLinks === "function" ? window.extractTicketOutputLinks(t) : [];
+      const isDone = /selesai|done/i.test(progTxt);
+      const isRev = /revisi|preview/i.test(progTxt);
+      let badgeCls = "bg-amber-500/15 text-amber-300 border-amber-500/35";
+      if (isDone) badgeCls = "bg-emerald-500/15 text-emerald-300 border-emerald-500/35";
+      else if (isRev) badgeCls = "bg-orange-500/15 text-orange-300 border-orange-500/35";
+
+      const linksHTML = outLinks.length > 0
+        ? '<div class="flex flex-wrap gap-2 pt-1">' + outLinks.map((u, idx) => '<a href="' + u + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/45 text-emerald-300 text-xs font-extrabold transition">Buka File Hasil ' + (outLinks.length > 1 ? (idx + 1) : "Desain") + ' ↗</a>').join("") + '</div>'
+        : '<div class="text-[11px] text-slate-400">' + (isDone ? 'Status tiket sudah <strong>Selesai</strong>.' : 'File hasil desain akan muncul di sini setelah diunggah desainer.') + '</div>';
+
+      statusBox.innerHTML =
+        '<div class="flex items-center justify-between gap-2">' +
+          '<span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Status Pengerjaan</span>' +
+          '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ' + badgeCls + '">' + progTxt + '</span>' +
+        '</div>' + linksHTML;
+    }
+  } catch (err) {}
   const rawBrief = String(t.brief || "-");
   const escapedBrief = rawBrief
     .replace(/&/g, "&amp;")
