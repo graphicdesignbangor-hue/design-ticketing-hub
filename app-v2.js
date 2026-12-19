@@ -1,4 +1,41 @@
 
+(function interceptNewTicketResponse() {
+  if (window.__v2FetchTicketIntercepted) return;
+  window.__v2FetchTicketIntercepted = true;
+
+  const origFetch = window.fetch;
+  window.fetch = async function(...args) {
+    const res = await origFetch.apply(this, args);
+    try {
+      const opts = args[1] || {};
+      if (opts.method && String(opts.method).toUpperCase() === "POST" && opts.body) {
+        const bodyStr = String(opts.body);
+        if (bodyStr.includes("jenis_konten") || bodyStr.includes("brief")) {
+          const clone = res.clone();
+          clone.json().then(data => {
+            const newId = data && (data.ticket_id || data.id || (data.data && data.data.ticket_id));
+            if (newId && String(newId).toUpperCase().startsWith("BB-")) {
+              window.__v2LatestConfirmedTicketId = String(newId).trim().toUpperCase();
+              const valEl = document.getElementById("v2-inline-tid-val");
+              if (valEl) valEl.innerText = window.__v2LatestConfirmedTicketId;
+              try {
+                const key = getV2ScopedStorageKey("dh_my_tickets");
+                const saved = JSON.parse(localStorage.getItem(key) || "[]");
+                if (!saved.includes(window.__v2LatestConfirmedTicketId)) {
+                  saved.push(window.__v2LatestConfirmedTicketId);
+                  localStorage.setItem(key, JSON.stringify(saved));
+                }
+              } catch (e) {}
+            }
+          }).catch(() => {});
+        }
+      }
+    } catch (e) {}
+    return res;
+  };
+})();
+
+
 try {
   const _uRaw = localStorage.getItem("designhub_user") || sessionStorage.getItem("designhub_user");
   if (_uRaw && JSON.parse(_uRaw)?.role?.toUpperCase() === "REQUESTER") {
@@ -5666,13 +5703,18 @@ setInterval(() => {
       return nb - na;
     });
     const latest = sortedById[0];
-    const tid = latest ? String(latest.ticket_id || latest.id || "").trim() : "";
-    if (!tid) return;
+    const latestNum = latest ? (parseInt(String(latest.ticket_id || latest.id || "0").replace(/\D/g, ""), 10) || 0) : 0;
+    const minExpected = window.__v2MaxTicketBeforeSubmit || 0;
+    let tid = window.__v2LatestConfirmedTicketId || "";
+    if (!tid && latestNum > minExpected) {
+      tid = String(latest.ticket_id || latest.id || "").trim();
+    }
+    const displayTid = tid || "Memuat nomor tiket...";
 
     // Simpan ID tiket terbaru ke riwayat akun
     try {
       const saved = JSON.parse(localStorage.getItem(getV2ScopedStorageKey("dh_my_tickets")) || "[]");
-      if (!saved.includes(tid)) {
+      if (tid && !saved.includes(tid)) {
         saved.push(tid);
         localStorage.setItem(getV2ScopedStorageKey("dh_my_tickets"), JSON.stringify(saved));
       }
@@ -5687,7 +5729,7 @@ setInterval(() => {
         ticketBanner.id = "v2-inline-ticket-no";
         ticketBanner.className = "mt-4 p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-between gap-3 text-left";
         ticketBanner.innerHTML =
-          '<div><div class="text-[10px] uppercase tracking-wider text-amber-300/80 font-bold">Nomor Tiket Anda</div><div class="text-xl font-black text-amber-400 tracking-wide" id="v2-inline-tid-val">' + tid + '</div></div>' +
+          '<div><div class="text-[10px] uppercase tracking-wider text-amber-300/80 font-bold">Nomor Tiket Anda</div><div class="text-xl font-black text-amber-400 tracking-wide" id="v2-inline-tid-val">' + displayTid + '</div></div>' +
           '<button type="button" id="v2-inline-copy-btn" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-extrabold cursor-pointer transition">Salin Kode</button>';
         titleEl.parentElement.insertAdjacentElement("afterend", ticketBanner);
 
@@ -5699,7 +5741,7 @@ setInterval(() => {
       }
     } else {
       const valEl = ticketBanner.querySelector("#v2-inline-tid-val");
-      if (valEl && valEl.innerText !== tid) valEl.innerText = tid;
+      if (tid && valEl && valEl.innerText !== tid) valEl.innerText = tid;
     }
 
     // Arahkan tombol "Lihat Board Antrean" agar langsung membuka tab Request Saya untuk Requester
@@ -5718,8 +5760,15 @@ setInterval(() => {
 
 document.addEventListener("submit", (e) => {
   if (e.target && e.target.id === "request-form") {
-    setTimeout(() => { if (typeof loadTickets === "function") loadTickets(); }, 1500);
-    setTimeout(() => { if (typeof loadTickets === "function") loadTickets(); }, 3000);
+    window.__v2LatestConfirmedTicketId = "";
+    let maxBefore = 0;
+    if (Array.isArray(allTickets)) {
+      allTickets.forEach(x => {
+        const n = parseInt(String(x.ticket_id || x.id || "0").replace(/\D/g, ""), 10) || 0;
+        if (n > maxBefore) maxBefore = n;
+      });
+    }
+    window.__v2MaxTicketBeforeSubmit = maxBefore;
   }
 }, true);
 
@@ -6348,4 +6397,44 @@ window.setV2MyReqScope = function(s) { window.__v2MyReqScope = s; window.renderV
       applyLocalCancel(idMatch[0].toUpperCase());
     }
   }, true);
+})();
+
+
+(function hookV2LiveChatActivation() {
+  if (window.__v2LiveChatHooked) return;
+  window.__v2LiveChatHooked = true;
+
+  function bootChatNow() {
+    const drawer = document.getElementById("chat-drawer");
+    if (!drawer) return;
+    drawer.classList.remove("-translate-x-full", "hidden");
+    if (typeof renderChatMessages === "function" && Array.isArray(chatMessages) && chatMessages.length > 0) {
+      renderChatMessages();
+    }
+    if (typeof fetchChatMessages === "function") {
+      fetchChatMessages();
+    }
+    if (typeof chatSyncInterval !== "undefined" && !chatSyncInterval && typeof fetchChatMessages === "function") {
+      chatSyncInterval = setInterval(fetchChatMessages, 6000);
+    }
+  }
+
+  // Jalankan setiap kali tombol Live Chat di sidebar atau tombol "Tanya Tim" diklik
+  document.addEventListener("click", (e) => {
+    const chatBtn = e.target.closest("#v2-t-chat");
+    const tanyaBtn = e.target.closest("#ai-guide-bubble button");
+    if (chatBtn || (tanyaBtn && /tanya tim/i.test(tanyaBtn.innerText || ""))) {
+      setTimeout(bootChatNow, 40);
+    }
+  }, true);
+
+  // Jika drawer sudah terbuka, pastikan "-translate-x-full" tidak menghalangi fetchChatMessages()
+  setInterval(() => {
+    const drawer = document.getElementById("chat-drawer");
+    if (drawer && drawer.style.display !== "none" && !drawer.classList.contains("hidden") && drawer.offsetParent !== null) {
+      if (drawer.classList.contains("-translate-x-full")) {
+        bootChatNow();
+      }
+    }
+  }, 500);
 })();
