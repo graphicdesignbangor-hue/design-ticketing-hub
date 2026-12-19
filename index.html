@@ -1,6 +1,14 @@
 <!DOCTYPE html>
 <html lang="id" class="dark">
 <head>
+<script>
+  try {
+    if (localStorage.getItem("dh_v2_installed") === "1" && sessionStorage.getItem("dh_manual_rollback") !== "1") {
+      window.location.replace("v2.html");
+    }
+  } catch (e) {}
+</script>
+
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>DESIGNHUB</title>
@@ -87,6 +95,21 @@
   transition: box-shadow 0.3s ease !important;
 }
 </style>
+<style id="v2-autofill-ultimate-fix">
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  input:-webkit-autofill:active,
+  input:autofill {
+    -webkit-box-shadow: 0 0 0 1000px #16161D inset !important;
+    box-shadow: 0 0 0 1000px #16161D inset !important;
+    -webkit-text-fill-color: #F8FAFC !important;
+    color: #F8FAFC !important;
+    caret-color: #FBBF24 !important;
+    border-color: rgba(251, 191, 36, 0.45) !important;
+    transition: background-color 50000s ease-in-out 0s, color 50000s ease-in-out 0s !important;
+  }
+</style>
 </head>
 <body class="relative min-h-screen antialiased selection:bg-indigo-500 selection:text-white">
   <!-- LAYAR LOGIN (Baris 22) -->
@@ -128,7 +151,30 @@
           <label class="block text-xs font-medium text-zinc-400 mb-1">Password</label>
           <input type="password" id="reg-pass" required placeholder="Buat password" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 focus:border-indigo-500 focus:outline-none">
         </div>
-        <button type="submit" id="reg-btn" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-xl text-sm transition shadow-lg">Daftar Akun Baru</button>
+        
+      <div id="v2-reg-role-group" class="space-y-3 pt-1">
+        <div>
+          <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Daftar Sebagai</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="reg-role-btn-REQUESTER" onclick="selectRegRole('REQUESTER')" class="py-2.5 px-3 rounded-xl text-xs font-extrabold border border-amber-500/60 bg-amber-500/20 text-amber-300 transition cursor-pointer">Requester (Pemohon)</button>
+            <button type="button" id="reg-role-btn-PENDING_DESIGNER" onclick="selectRegRole('PENDING_DESIGNER')" class="py-2.5 px-3 rounded-xl text-xs font-semibold border border-white/15 bg-white/5 text-zinc-400 hover:text-white transition cursor-pointer">Tim Desainer</button>
+          </div>
+          <input type="hidden" id="reg-role-input" value="REQUESTER">
+        </div>
+
+        <div id="reg-divisi-wrapper">
+          <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Divisi Pemohon</label>
+          <select id="reg-divisi-select" class="w-full px-3.5 py-2.5 rounded-xl text-xs text-white bg-zinc-900 border border-white/15 focus:outline-none focus:border-amber-500">
+            <option value="">-- Memuat daftar divisi dari Spreadsheet... --</option>
+          </select>
+        </div>
+
+        <div id="reg-designer-note" class="hidden p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200/90 leading-relaxed">
+          Akun <strong>Tim Desainer</strong> memerlukan persetujuan & pengaturan role oleh <strong>Admin</strong> sebelum dapat mengakses board.
+        </div>
+      </div>
+    
+      <button type="submit" id="reg-btn" class="w-full bg-amber-500 hover:bg-amber-400 text-zinc-950 font-extrabold font-semibold py-2.5 rounded-xl text-sm transition shadow-lg">Daftar Akun Baru</button>
       </form>
 
       <div class="text-center pt-2 border-t border-zinc-800/80">
@@ -150,7 +196,7 @@
         <button onclick="switchTab('form')" id="tab-form" class="px-4 py-1.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-white transition"><span class="whitespace-nowrap">+ Request Desain</span></button>
         <button onclick="switchTab('report')" id="tab-report" class="px-4 py-1.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-white transition">📈 <span class="whitespace-nowrap">Monthly Report</span></button>
       </div>
-        <a href="v2.html" onclick="event.preventDefault(); sessionStorage.removeItem("dh_manual_rollback"); startDesignHubTransition('upgrade', 'v2.html');" class="bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 px-3.5 py-2 rounded-full text-xs font-bold transition flex items-center gap-1.5 shrink-0">
+        <a href="v2.html" onclick="event.preventDefault(); sessionStorage.removeItem("dh_manual_rollback"); localStorage.setItem("dh_v2_installed", "1"); sessionStorage.removeItem("dh_manual_rollback"); startDesignHubTransition('upgrade', 'v2.html');" class="bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 px-3.5 py-2 rounded-full text-xs font-bold transition flex items-center gap-1.5 shrink-0">
           <span>DesignHub v2</span>
           <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500 text-zinc-950 font-extrabold">UPDATE</span>
         </a>
@@ -377,7 +423,7 @@
               <option value="Medium" selected>Medium</option>
               <option value="High">High</option>
             </select>
-            <p class="text-[11px] text-amber-400/90 font-semibold mt-1.5">⚠️ TOLONG GUNAKAN DENGAN BIJAK! SESUAI KEBUTUHAN</p>
+            <p class="text-[11px] text-amber-400/90 font-semibold mt-1.5">⚠️ OTOMATIS TERISI BERDASARKAN DEADLINE (≤3 HARI: HIGH • 4-5 HARI: MEDIUM • >5 HARI: LOW)</p>
           </div>
 
           <!-- PANDUAN & TEMPLATE BRIEF WAJIB -->
@@ -404,11 +450,11 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label class="block text-xs font-medium text-zinc-400 mb-1.5">Link Asset Foto/Gambar <span class="text-rose-400">*</span></label>
-              <input type="text" name="link_asset" required placeholder="Tempel link GDrive aset (atau ketik '-' jika tidak ada)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none">
+              <textarea rows="3"  name="link_asset" required placeholder="Tempel link GDrive aset (atau ketik '-' jika tidak ada)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none" style="resize:vertical; min-height:84px;"></textarea>
             </div>
             <div>
               <label class="block text-xs font-medium text-zinc-400 mb-1.5">Referensi (Jika ada)</label>
-              <input type="text" name="referensi" placeholder="Referensi berupa link (Pinterest/GDrive)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none">
+              <textarea rows="3"  name="referensi" placeholder="Referensi berupa link (Pinterest/GDrive)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none" style="resize:vertical; min-height:84px;"></textarea>
             </div>
           </div>
 
@@ -1052,6 +1098,7 @@ function startDesignHubTransition(mode, targetUrl) {
 
 <script>
 function confirmForceUpdateToV2() {
+  try { localStorage.setItem("dh_v2_installed", "1"); sessionStorage.removeItem("dh_manual_rollback"); } catch (e) {}
   try { sessionStorage.removeItem("dh_manual_rollback"); } catch (e) {}
   document.getElementById("dh-force-update-modal")?.classList.add("hidden");
   if (typeof startDesignHubTransition === "function") {

@@ -1,3 +1,4 @@
+try { localStorage.setItem("dh_v2_installed", "1"); } catch (e) {}
 if (window.location.search.includes("v=")) {
   window.history.replaceState({}, document.title, window.location.pathname);
 }
@@ -31,29 +32,19 @@ function toggleAdvFilterPanel() {
   const btn = a ? a.closest("button") : null;
   if (!p) return;
 
-  const isCurrentlyHidden = p.classList.contains("hidden");
-  if (isCurrentlyHidden) {
-    p.classList.remove("hidden", "v2-adv-open");
-    p.classList.add("v2-adv-opening");
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        p.classList.remove("v2-adv-opening");
-        p.classList.add("v2-adv-open");
-      });
-    });
+  const isOpen = p.classList.contains("v2-adv-expanded");
+  if (!isOpen) {
+    p.classList.remove("hidden");
+    requestAnimationFrame(() => p.classList.add("v2-adv-expanded"));
     if (a) a.style.transform = "rotate(180deg)";
     if (btn) btn.setAttribute("data-v2-active", "1");
   } else {
-    p.classList.remove("v2-adv-open");
-    p.classList.add("v2-adv-opening");
+    p.classList.remove("v2-adv-expanded");
     if (a) a.style.transform = "rotate(0deg)";
     if (btn) btn.removeAttribute("data-v2-active");
     setTimeout(() => {
-      if (p.classList.contains("v2-adv-opening")) {
-        p.classList.add("hidden");
-        p.classList.remove("v2-adv-opening");
-      }
-    }, 280);
+      if (!p.classList.contains("v2-adv-expanded")) p.classList.add("hidden");
+    }, 300);
   }
 }
 function toggleCustomPillMenu(id) {
@@ -2183,7 +2174,7 @@ if (regFormEl) {
       const res = await fetch(SCRIPT_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action: "register", nama, username, password })
+        body: JSON.stringify({ action: "register", nama, username, password , role: (document.getElementById("reg-role-input")?.value || "REQUESTER"), status: ((document.getElementById("reg-role-input")?.value || "REQUESTER") === "REQUESTER" ? "ACTIVE" : "PENDING"), divisi: (document.getElementById("reg-divisi-select")?.value || "")})
       });
       const data = await res.json();
       if (data.status === "registered") {
@@ -3688,7 +3679,7 @@ init();
 function setV2ActiveBtn(key) {
   const activeCls = "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30 cursor-pointer";
   const idleCls = "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-slate-400 hover:text-white hover:bg-white/[0.05] cursor-pointer";
-  ["board", "request", "report", "chat", "notif"].forEach(k => {
+  ["board", "request", "report", "insights", "chat", "notif"].forEach(k => {
     const el = document.getElementById("v2-t-" + k);
     if (el) el.className = (k === key) ? activeCls : idleCls;
   });
@@ -3727,6 +3718,7 @@ setInterval(() => {
 
 
 window.openV2NotifMenu = function() {
+  document.getElementById("insights-drawer")?.classList.add("translate-x-full");
   const menu = document.getElementById("notif-dropdown-menu");
   if (!menu) return;
   if (menu.parentElement !== document.body) document.body.appendChild(menu);
@@ -3750,6 +3742,7 @@ window.openV2NotifMenu = function() {
 };
 
 window.openV2ChatDrawer = function() {
+  document.getElementById("insights-drawer")?.classList.add("translate-x-full");
   const drawer = document.getElementById("chat-drawer");
   if (!drawer) return;
 
@@ -3774,7 +3767,7 @@ window.openV2ChatDrawer = function() {
 window.setV2ActiveBtn = function(key) {
   const activeCls = "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30 cursor-pointer";
   const idleCls = "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-slate-400 hover:text-white hover:bg-white/[0.05] cursor-pointer";
-  ["board", "request", "report", "chat", "notif"].forEach(k => {
+  ["board", "request", "report", "insights", "chat", "notif"].forEach(k => {
     const el = document.getElementById("v2-t-" + k);
     if (el) el.className = (k === key) ? activeCls : idleCls;
   });
@@ -3803,11 +3796,15 @@ window.openV2NotifMenu = function() {
 window.syncV2ActiveFromView = function() {
   const drawer = document.getElementById("chat-drawer");
   const notifMenu = document.getElementById("notif-dropdown-menu");
-  const isChatOpen = drawer && !drawer.classList.contains("-translate-x-full") && !drawer.classList.contains("hidden");
+  const insDrawer = document.getElementById("insights-drawer");
+
+  const isChatOpen = drawer && !drawer.classList.contains("-translate-x-full") && !drawer.classList.contains("hidden") && drawer.style.display !== "none";
   const isNotifOpen = notifMenu && !notifMenu.classList.contains("hidden");
+  const isInsOpen = insDrawer && !insDrawer.classList.contains("translate-x-full") && !insDrawer.classList.contains("hidden");
 
   if (isChatOpen) { window.setV2ActiveBtn("chat"); return; }
   if (isNotifOpen) { window.setV2ActiveBtn("notif"); return; }
+  if (isInsOpen) { window.setV2ActiveBtn("insights"); return; }
 
   const vRep = document.getElementById("view-report");
   const vForm = document.getElementById("view-form");
@@ -3840,6 +3837,7 @@ setInterval(() => {
 
 
 window.goV2Page = function(tab) {
+  document.getElementById("insights-drawer")?.classList.add("translate-x-full");
   // Tutup drawer chat & dropdown notif/profil jika sedang terbuka
   document.getElementById("notif-dropdown-menu")?.classList.add("hidden");
   document.getElementById("profile-dropdown")?.classList.add("hidden");
@@ -4625,6 +4623,7 @@ setTimeout(() => {
 
 
 window.startV2Rollback = function(targetUrl) {
+  try { localStorage.removeItem("dh_v2_installed"); sessionStorage.setItem("dh_manual_rollback", "1"); } catch (e) {}
   try { sessionStorage.setItem("dh_manual_rollback", "1"); } catch (e) {}
   const scr = document.getElementById("dh-transition-screen");
   const step = document.getElementById("dh-trans-step");
@@ -4848,4 +4847,290 @@ requestAnimationFrame(() => document.body.classList.add("v2-ready"));
   attach();
   setTimeout(attach, 300);
   setTimeout(attach, 1000);
+})();
+
+
+(function enhanceMultiAssetLinksInModal() {
+  if (window.__multiLinkObserverBound) return;
+  window.__multiLinkObserverBound = true;
+
+  function splitAndRenderLinks() {
+    const modal = document.getElementById("ticket-detail-modal") || document.querySelector(".fixed.inset-0:not(.hidden)");
+    if (!modal) return;
+
+    modal.querySelectorAll("a[href]").forEach(a => {
+      const rawHref = decodeURIComponent(a.getAttribute("href") || "");
+      // Jika satu href berisi lebih dari 1 URL (dipisah baris baru, spasi, atau koma)
+      const urls = rawHref.match(/https?:\/\/[^\s,]+/g);
+      if (urls && urls.length > 1 && !a.dataset.splitDone) {
+        a.dataset.splitDone = "1";
+        const parent = a.parentElement;
+        if (!parent) return;
+
+        const wrap = document.createElement("div");
+        wrap.className = "flex flex-wrap gap-2 mt-1";
+        urls.forEach((u, idx) => {
+          const itemLink = document.createElement("a");
+          itemLink.href = u;
+          itemLink.target = "_blank";
+          itemLink.rel = "noopener noreferrer";
+          itemLink.className = a.className;
+          itemLink.innerText = "Buka Link " + (idx + 1);
+          wrap.appendChild(itemLink);
+        });
+        a.replaceWith(wrap);
+      }
+    });
+  }
+
+  setInterval(splitAndRenderLinks, 350);
+})();
+
+
+(function bindAutoPriorityFromDeadline() {
+  if (window.__autoPrioBound) return;
+  window.__autoPrioBound = true;
+
+  function findPrioritySelect() {
+    const form = document.getElementById("request-form") || document.getElementById("view-form");
+    if (!form) return null;
+    return Array.from(form.querySelectorAll("select")).find(sel => {
+      const opts = Array.from(sel.options).map(o => (o.value + " " + o.text).toLowerCase());
+      return opts.some(t => t.includes("high")) && opts.some(t => t.includes("medium")) && opts.some(t => t.includes("low"));
+    });
+  }
+
+  function findDeadlineInput() {
+    const form = document.getElementById("request-form") || document.getElementById("view-form");
+    if (!form) return null;
+    return form.querySelector('input[type="date"]');
+  }
+
+  function syncPriorityWithDate(dateInput) {
+    const prioSel = findPrioritySelect();
+    if (!prioSel || !dateInput || !dateInput.value) return;
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const parts = dateInput.value.split("-");
+    if (parts.length !== 3) return;
+    const target = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    target.setHours(0, 0, 0, 0);
+
+    const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
+    let targetLevel = "Low";
+    if (diffDays <= 3) targetLevel = "High";
+    else if (diffDays <= 5) targetLevel = "Medium";
+    else targetLevel = "Low";
+
+    // Pilih option yang sesuai tanpa mengubah value yang dikirim ke Google Sheets
+    const matchedOpt = Array.from(prioSel.options).find(o =>
+      o.value.toLowerCase() === targetLevel.toLowerCase() ||
+      o.text.toLowerCase().includes(targetLevel.toLowerCase())
+    );
+    if (matchedOpt) {
+      prioSel.value = matchedOpt.value;
+      prioSel.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    // Kunci dropdown agar tidak diubah manual oleh requester (tetap terbaca saat form submit)
+    prioSel.style.pointerEvents = "none";
+    prioSel.style.opacity = "0.9";
+    prioSel.title = "Otomatis ditentukan dari tanggal deadline (" + (diffDays <= 0 ? "Hari ini/Terlewat" : "H+" + diffDays) + ")";
+  }
+
+  document.addEventListener("change", (e) => {
+    if (e.target && e.target.matches('#request-form input[type="date"], #view-form input[type="date"]')) {
+      syncPriorityWithDate(e.target);
+    }
+  }, true);
+
+  document.addEventListener("input", (e) => {
+    if (e.target && e.target.matches('#request-form input[type="date"], #view-form input[type="date"]')) {
+      syncPriorityWithDate(e.target);
+    }
+  }, true);
+
+  // Kunci juga saat form baru dibuka sebelum tanggal diisi
+  setInterval(() => {
+    const prioSel = findPrioritySelect();
+    const dateInp = findDeadlineInput();
+    if (prioSel) {
+      prioSel.style.pointerEvents = "none";
+      if (dateInp && dateInp.value) syncPriorityWithDate(dateInp);
+    }
+  }, 600);
+})();
+
+
+
+
+window.selectRegRole = function(role) {
+  const inp = document.getElementById("reg-role-input");
+  const divWrap = document.getElementById("reg-divisi-wrapper");
+  const desNote = document.getElementById("reg-designer-note");
+  const btnReq = document.getElementById("reg-role-btn-REQUESTER");
+  const btnDes = document.getElementById("reg-role-btn-PENDING_DESIGNER");
+  if (inp) inp.value = role;
+
+  const activeCls = "py-2.5 px-3 rounded-xl text-xs font-extrabold border border-amber-500/60 bg-amber-500/20 text-amber-300 transition cursor-pointer";
+  const idleCls = "py-2.5 px-3 rounded-xl text-xs font-semibold border border-white/15 bg-white/5 text-zinc-400 hover:text-white transition cursor-pointer";
+
+  if (btnReq) btnReq.className = (role === "REQUESTER") ? activeCls : idleCls;
+  if (btnDes) btnDes.className = (role === "PENDING_DESIGNER") ? activeCls : idleCls;
+  if (divWrap) divWrap.classList.toggle("hidden", role !== "REQUESTER");
+  if (desNote) desNote.classList.toggle("hidden", role !== "PENDING_DESIGNER");
+};
+
+(function syncDivisiOptionsToRegister() {
+  function populateRegDivisi() {
+    const regSel = document.getElementById("reg-divisi-select");
+    if (!regSel) return;
+
+    // Ambil daftar divisi langsung dari dropdown Divisi Pemohon di Form Request (yang bersumber dari Spreadsheet)
+    const reqDivisiSel = Array.from(document.querySelectorAll("#request-form select, #view-form select")).find(s =>
+      /divisi/i.test(s.id || "") || /divisi/i.test(s.name || "") || Array.from(s.options).some(o => /socmed|marketing|hrd|operasional|finance/i.test(o.text))
+    );
+
+    const divisiSet = new Set();
+    if (reqDivisiSel) {
+      Array.from(reqDivisiSel.options).forEach(opt => {
+        const val = (opt.value || opt.text || "").trim();
+        if (val && !/pilih divisi|--/i.test(val)) divisiSet.add(val);
+      });
+    }
+
+    // Tambahkan juga divisi unik dari riwayat tiket Spreadsheet jika sudah dimuat
+    if (Array.isArray(allTickets)) {
+      allTickets.forEach(t => {
+        const d = String(t.divisi || t.divisiPemohon || "").trim();
+        if (d && d !== "-" && !/pilih/i.test(d)) divisiSet.add(d);
+      });
+    }
+
+    if (divisiSet.size > 0 && regSel.options.length <= 1) {
+      regSel.innerHTML = '<option value="">-- Pilih Divisi Anda --</option>' +
+        Array.from(divisiSet).sort().map(d => '<option value="' + d + '">' + d + '</option>').join("");
+    }
+  }
+
+  populateRegDivisi();
+  setInterval(populateRegDivisi, 1000);
+
+  // Sisipkan role & divisi otomatis ke payload saat form register dikirim & simpan ke profil lokal
+  document.addEventListener("submit", (e) => {
+    if (e.target && e.target.id === "register-form") {
+      const role = document.getElementById("reg-role-input")?.value || "REQUESTER";
+      const divisi = document.getElementById("reg-divisi-select")?.value || "";
+      if (role === "REQUESTER" && !divisi) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (typeof showToast === "function") showToast("Silakan pilih Divisi Pemohon terlebih dahulu!", "error");
+        return;
+      }
+      try {
+        localStorage.setItem("dh_pending_reg_meta", JSON.stringify({ role: role, divisi: divisi }));
+      } catch (err) {}
+    }
+  }, true);
+
+  // Otomatis isi kolom Divisi Pemohon di Form Request saat Requester membuka form
+  setInterval(() => {
+    let meta = null;
+    try { meta = JSON.parse(localStorage.getItem("dh_pending_reg_meta") || "null"); } catch (e) {}
+    const u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+    const userDiv = (u && u.divisi) ? u.divisi : (meta && meta.divisi ? meta.divisi : "");
+    if (!userDiv) return;
+
+    const reqDivisiSel = Array.from(document.querySelectorAll("#request-form select, #view-form select")).find(s =>
+      /divisi/i.test(s.id || "") || /divisi/i.test(s.name || "")
+    );
+    if (reqDivisiSel && !reqDivisiSel.value) {
+      const match = Array.from(reqDivisiSel.options).find(o => o.value.toLowerCase() === userDiv.toLowerCase());
+      if (match) reqDivisiSel.value = match.value;
+    }
+  }, 1200);
+})();
+
+
+setInterval(() => {
+  const u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+  if (u && /PENDING/i.test(String(u.role || ""))) {
+    if (typeof showToast === "function") {
+      showToast("Akun Tim Desainer Anda masih menunggu aktivasi role oleh Admin.", "error");
+    }
+    if (typeof logoutUser === "function") logoutUser();
+  }
+}, 1500);
+
+
+(function ensureRegisteredRequesterActive() {
+  if (window.__reqActiveGuardBound) return;
+  window.__reqActiveGuardBound = true;
+
+  document.addEventListener("submit", (e) => {
+    if (e.target && e.target.id === "register-form") {
+      const role = document.getElementById("reg-role-input")?.value || "REQUESTER";
+      const divisi = document.getElementById("reg-divisi-select")?.value || "";
+      const uname = (e.target.querySelector('input[type="text"]:nth-of-type(2), input[placeholder*="spasi"]')?.value || "").trim().toLowerCase();
+      if (role === "REQUESTER" && divisi && uname) {
+        try {
+          const map = JSON.parse(localStorage.getItem("dh_auto_requesters") || "{}");
+          map[uname] = { role: "REQUESTER", divisi: divisi };
+          localStorage.setItem("dh_auto_requesters", JSON.stringify(map));
+        } catch (err) {}
+      }
+    }
+  }, true);
+
+  setInterval(() => {
+    const u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+    if (!u || !u.username) return;
+    try {
+      const map = JSON.parse(localStorage.getItem("dh_auto_requesters") || "{}");
+      const rec = map[String(u.username).toLowerCase()];
+      if (rec && /PENDING/i.test(String(u.role || ""))) {
+        u.role = "REQUESTER";
+        u.divisi = rec.divisi;
+        if (localStorage.getItem("designhub_user")) localStorage.setItem("designhub_user", JSON.stringify(u));
+        if (sessionStorage.getItem("designhub_user")) sessionStorage.setItem("designhub_user", JSON.stringify(u));
+      }
+    } catch (e) {}
+  }, 500);
+})();
+
+
+(function autoActivateRequesterOnBackend() {
+  if (window.__reqBackendSyncBound) return;
+  window.__reqBackendSyncBound = true;
+
+  document.addEventListener("submit", (e) => {
+    if (!e.target || e.target.id !== "register-form") return;
+    const role = document.getElementById("reg-role-input")?.value || "REQUESTER";
+    const divisi = document.getElementById("reg-divisi-select")?.value || "";
+    const inputs = Array.from(e.target.querySelectorAll("input"));
+    const nama = (inputs[0]?.value || "").trim();
+    const username = (inputs[1]?.value || "").trim();
+
+    if (role === "REQUESTER" && username) {
+      const gasUrl = (typeof GAS_URL !== "undefined") ? GAS_URL : (typeof SCRIPT_URL !== "undefined" ? SCRIPT_URL : "");
+      if (gasUrl) {
+        // Setelah GAS menyimpan baris baru (jeda 1.2 detik), langsung aktifkan role menjadi REQUESTER di Spreadsheet
+        setTimeout(() => {
+          fetch(gasUrl, {
+            method: "POST",
+            body: JSON.stringify({
+              action: "update_role",
+              username: username,
+              role: "REQUESTER",
+              newRole: "REQUESTER",
+              divisi: divisi,
+              nama: nama
+            })
+          }).catch(() => {});
+        }, 1200);
+      }
+    }
+  }, true);
 })();
