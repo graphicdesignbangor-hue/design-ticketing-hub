@@ -1,3 +1,10 @@
+
+try {
+  localStorage.setItem("dh_v2_installed", "1");
+  document.cookie = "dh_v2_installed=1; max-age=31536000; path=/; SameSite=Lax";
+  document.cookie = "dh_manual_rollback=; max-age=0; path=/";
+} catch (e) {}
+
 try { localStorage.setItem("dh_v2_installed", "1"); } catch (e) {}
 if (window.location.search.includes("v=")) {
   window.history.replaceState({}, document.title, window.location.pathname);
@@ -4623,6 +4630,12 @@ setTimeout(() => {
 
 
 window.startV2Rollback = function(targetUrl) {
+  try {
+    localStorage.removeItem("dh_v2_installed");
+    sessionStorage.setItem("dh_manual_rollback", "1");
+    document.cookie = "dh_v2_installed=; max-age=0; path=/";
+    document.cookie = "dh_manual_rollback=1; max-age=86400; path=/; SameSite=Lax";
+  } catch (e) {}
   try { localStorage.removeItem("dh_v2_installed"); sessionStorage.setItem("dh_manual_rollback", "1"); } catch (e) {}
   try { sessionStorage.setItem("dh_manual_rollback", "1"); } catch (e) {}
   const scr = document.getElementById("dh-transition-screen");

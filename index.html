@@ -2,14 +2,26 @@
 <html lang="id" class="dark">
 <head>
 <script>
-  try {
-    if (localStorage.getItem("dh_v2_installed") === "1" && sessionStorage.getItem("dh_manual_rollback") !== "1") {
+  (function() {
+    function hasV2Flag() {
+      try {
+        if (localStorage.getItem("dh_v2_installed") === "1") return true;
+      } catch (e) {}
+      return document.cookie.split(";").some(c => c.trim() === "dh_v2_installed=1");
+    }
+    function isManualRollback() {
+      try {
+        if (sessionStorage.getItem("dh_manual_rollback") === "1") return true;
+      } catch (e) {}
+      return document.cookie.split(";").some(c => c.trim() === "dh_manual_rollback=1");
+    }
+    if (hasV2Flag() && !isManualRollback()) {
       window.location.replace("v2.html");
     }
-  } catch (e) {}
+  })();
 </script>
 
-  <meta charset="UTF-8">
+<meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>DESIGNHUB</title>
   <link rel="icon" type="image/png" href="logo2.png?v=2">
@@ -196,7 +208,7 @@
         <button onclick="switchTab('form')" id="tab-form" class="px-4 py-1.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-white transition"><span class="whitespace-nowrap">+ Request Desain</span></button>
         <button onclick="switchTab('report')" id="tab-report" class="px-4 py-1.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-white transition">📈 <span class="whitespace-nowrap">Monthly Report</span></button>
       </div>
-        <a href="v2.html" onclick="event.preventDefault(); sessionStorage.removeItem("dh_manual_rollback"); localStorage.setItem("dh_v2_installed", "1"); sessionStorage.removeItem("dh_manual_rollback"); startDesignHubTransition('upgrade', 'v2.html');" class="bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 px-3.5 py-2 rounded-full text-xs font-bold transition flex items-center gap-1.5 shrink-0">
+        <a href="v2.html" onclick="event.preventDefault(); sessionStorage.removeItem("dh_manual_rollback"); setPermanentV2Flag(true); startDesignHubTransition('upgrade', 'v2.html');" class="bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 px-3.5 py-2 rounded-full text-xs font-bold transition flex items-center gap-1.5 shrink-0">
           <span>DesignHub v2</span>
           <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500 text-zinc-950 font-extrabold">UPDATE</span>
         </a>
@@ -1097,8 +1109,24 @@ function startDesignHubTransition(mode, targetUrl) {
 </div>
 
 <script>
+
+function setPermanentV2Flag(enabled) {
+  try {
+    if (enabled) {
+      localStorage.setItem("dh_v2_installed", "1");
+      sessionStorage.removeItem("dh_manual_rollback");
+      document.cookie = "dh_v2_installed=1; max-age=31536000; path=/; SameSite=Lax";
+      document.cookie = "dh_manual_rollback=; max-age=0; path=/";
+    } else {
+      localStorage.removeItem("dh_v2_installed");
+      document.cookie = "dh_v2_installed=; max-age=0; path=/";
+    }
+  } catch (e) {}
+}
+
 function confirmForceUpdateToV2() {
-  try { localStorage.setItem("dh_v2_installed", "1"); sessionStorage.removeItem("dh_manual_rollback"); } catch (e) {}
+  setPermanentV2Flag(true);
+  try { setPermanentV2Flag(true); } catch (e) {}
   try { sessionStorage.removeItem("dh_manual_rollback"); } catch (e) {}
   document.getElementById("dh-force-update-modal")?.classList.add("hidden");
   if (typeof startDesignHubTransition === "function") {
@@ -1115,7 +1143,7 @@ function confirmForceUpdateToV2() {
     const isLoggedIn = !loginScreen || loginScreen.classList.contains("hidden") || loginScreen.offsetParent === null;
     if (isLoggedIn) {
       clearInterval(checkTimer);
-      if (sessionStorage.getItem("dh_manual_rollback") === "1") return;
+      if (sessionStorage.getItem("dh_manual_rollback") === "1" || document.cookie.includes("dh_v2_installed=1") || document.cookie.includes("dh_manual_rollback=1")) return;
       setTimeout(() => {
         document.getElementById("dh-force-update-modal")?.classList.remove("hidden");
       }, 600);
