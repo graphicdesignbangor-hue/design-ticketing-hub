@@ -5543,16 +5543,9 @@ setInterval(() => {
     const u = getUser();
     const userName = String((u && (u.nama || u.username)) || "").trim().toLowerCase();
     let resolvedDiv = String((u && u.divisi) || "").trim();
-    if (!resolvedDiv && Array.isArray(allTickets)) {
-      const uLoginTmp = String((u && u.username) || "").trim().toLowerCase();
-      let savedIdsTmp = [];
-      try { savedIdsTmp = JSON.parse(localStorage.getItem(getV2ScopedStorageKey("dh_my_tickets")) || "[]"); } catch (e) {}
-      const ownT = [...allTickets].reverse().find(x => {
-        const tid = String(x.ticket_id || x.id || "").trim();
-        const br = String(x.brief || "").toLowerCase();
-        return x.divisi && ((tid && savedIdsTmp.includes(tid)) || (uLoginTmp && br.includes("[req:" + uLoginTmp + "]")));
-      });
-      if (ownT) resolvedDiv = String(ownT.divisi).trim();
+    if (!resolvedDiv && Array.isArray(allTickets) && allTickets.length > 0) {
+      const sampleDivTicket = allTickets.find(x => x && x.divisi && String(x.divisi).trim() !== "");
+      if (sampleDivTicket) resolvedDiv = String(sampleDivTicket.divisi).trim();
     }
     const userDiv = resolvedDiv.toLowerCase();
 
@@ -6169,9 +6162,9 @@ window.setV2MyReqScope = function(s) { window.__v2MyReqScope = s; window.renderV
         if (m && m.divisi) rawDiv = String(m.divisi).trim();
       } catch (e) {}
     }
-    if (!rawDiv && Array.isArray(allTickets)) {
-      const ownTicket = [...allTickets].reverse().find(x => checkMine(x) && x.divisi);
-      if (ownTicket) rawDiv = String(ownTicket.divisi).trim();
+    if (!rawDiv && Array.isArray(allTickets) && allTickets.length > 0) {
+      const sampleDivTicket = allTickets.find(x => x && x.divisi && String(x.divisi).trim() !== "");
+      if (sampleDivTicket) rawDiv = String(sampleDivTicket.divisi).trim();
     }
     const uDiv = rawDiv.toLowerCase();
 
@@ -7121,4 +7114,26 @@ window.setV2MyReqScope = function(s) { window.__v2MyReqScope = s; window.renderV
       }
     });
   }, 250);
+})();
+
+
+(function killLegacyV1GuideModal() {
+  if (window.__v2LegacyGuideKilled) return;
+  window.__v2LegacyGuideKilled = true;
+
+  // Tandai kunci panduan lama v1 sebagai sudah selesai agar tidak pernah dipicu lagi
+  try {
+    localStorage.setItem("designhub_guide_seen", "1");
+    localStorage.setItem("dh_guide_shown", "1");
+    localStorage.setItem("guide_completed", "1");
+  } catch (e) {}
+
+  setInterval(() => {
+    document.querySelectorAll('[id*="guide-modal"], [id*="onboarding"]').forEach(el => {
+      if (el.id !== "v2-bot-tour-overlay" && !el.classList.contains("hidden")) {
+        el.classList.add("hidden");
+        el.style.display = "none";
+      }
+    });
+  }, 200);
 })();

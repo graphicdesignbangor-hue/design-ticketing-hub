@@ -1,6 +1,18 @@
 <!DOCTYPE html>
 <html lang="id" class="dark">
 <head>
+<style id="v2-kill-v1-guide">
+  body.v2-layout #guide-modal,
+  body.v2-layout #onboarding-modal,
+  body.v2-layout #welcome-modal,
+  body.v2-layout [id*="guide-modal"],
+  body.v2-layout [id*="onboarding"] {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+</style>
+
 <style id="v2-admin-only-visibility">
   body.v2-layout:not(.v2-role-admin) #v2-t-broadcast,
   body.v2-layout:not(.v2-role-admin) #v2-t-users {
@@ -1886,7 +1898,7 @@
       </div>
     </div>
   </div>
-<script src="app-v2.js?v=1798002459395"></script>
+<script src="app-v2.js?v=1798006783957"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 
