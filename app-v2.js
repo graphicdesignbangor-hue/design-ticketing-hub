@@ -6998,3 +6998,72 @@ window.setV2MyReqScope = function(s) { window.__v2MyReqScope = s; window.renderV
     }
   }, true);
 })();
+
+
+(function watchRoleSessionTransitions() {
+  if (window.__v2RoleTransitionWatched) return;
+  window.__v2RoleTransitionWatched = true;
+
+  let lastLoggedRole = "";
+  let lastLoggedUser = "";
+
+  setInterval(() => {
+    let u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+    if (!u) {
+      try {
+        const raw = localStorage.getItem("designhub_user") || sessionStorage.getItem("designhub_user");
+        if (raw) u = JSON.parse(raw);
+      } catch (e) {}
+    }
+
+    const curRole = u ? String(u.role || "").trim().toUpperCase() : "";
+    const curUser = u ? String(u.username || "").trim().toLowerCase() : "";
+
+    // Jika role atau user berubah (misal Logout -> Login akun Admin/Designer)
+    if (curRole !== lastLoggedRole || curUser !== lastLoggedUser) {
+      lastLoggedRole = curRole;
+      lastLoggedUser = curUser;
+
+      const isReq = curRole === "REQUESTER";
+      document.body.classList.toggle("v2-role-requester", isReq);
+
+      if (!isReq && curRole !== "") {
+        // Kembalikan mode ke Meja Tim (desks) & tampilkan kembali menu Admin/Designer
+        window.__v2BoardMode = "desks";
+        if (typeof window.switchV2BoardMode === "function") {
+          window.switchV2BoardMode("desks");
+        }
+        const repBtn = document.getElementById("v2-t-report");
+        if (repBtn) repBtn.style.display = "";
+        const desksBtn = document.getElementById("v2-mode-desks-btn");
+        if (desksBtn) desksBtn.style.display = "";
+        document.querySelectorAll("#v2-sidebar button, #v2-sidebar a").forEach(el => {
+          if (/broadcast/i.test(el.innerText || "")) {
+            el.style.display = "";
+          }
+        });
+      } else if (isReq) {
+        window.__v2BoardMode = "my_requests";
+        window.__v2MyReqScope = "MINE";
+        if (typeof window.switchV2BoardMode === "function") {
+          window.switchV2BoardMode("my_requests");
+        }
+      }
+
+      // Tarik ulang data tiket dari server sesuai role baru (Admin dapat semua, Requester dapat divisinya)
+      if (curRole !== "" && typeof SCRIPT_URL !== "undefined") {
+        fetch(SCRIPT_URL + "?t=" + Date.now())
+          .then(r => r.json())
+          .then(data => {
+            if (Array.isArray(data) && (data.length === 0 || data[0].ticket_id !== undefined)) {
+              allTickets = data;
+              if (typeof renderTickets === "function") renderTickets();
+              if (typeof renderV2TeamDesks === "function") renderV2TeamDesks();
+              if (typeof renderV2MyRequestsDashboard === "function") renderV2MyRequestsDashboard();
+              if (typeof updateFilterCounts === "function") updateFilterCounts();
+            }
+          }).catch(() => {});
+      }
+    }
+  }, 250);
+})();
