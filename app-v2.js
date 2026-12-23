@@ -1,3 +1,4 @@
+window.__v2MyReqScope = "MINE";
 
 (function interceptNewTicketResponse() {
   if (window.__v2FetchTicketIntercepted) return;
@@ -629,6 +630,7 @@ function renderFilters() {
   });
 }
 function renderTickets() {
+  if (window.__v2BoardMode === "my_requests" && typeof window.renderV2MyRequestsDashboard === "function") { try { window.renderV2MyRequestsDashboard(); } catch (e) {} }
   const loader = document.getElementById("loading-state");
   const grid = document.getElementById("ticket-grid");
   loader.classList.add("hidden"); grid.classList.remove("hidden");
@@ -5375,7 +5377,7 @@ setInterval(() => {
     document.body.appendChild(ov);
   }
 
-  window.showV2TicketReceipt = function(ticketObj) {
+  window.showV2TicketReceipt = function(ticketObj) { return;
     ensureReceiptModal();
     const modal = document.getElementById("v2-ticket-receipt-modal");
     const idEl = document.getElementById("v2-receipt-ticket-id");
@@ -5468,8 +5470,14 @@ setInterval(() => {
 
   window.__v2MyReqFilter = window.__v2MyReqFilter || "ALL";
 
+  window.__v2MyReqLimit = window.__v2MyReqLimit || 30;
+  window.loadMoreV2MyReq = function() {
+    window.__v2MyReqLimit = (window.__v2MyReqLimit || 30) + 30;
+    window.renderV2MyRequestsDashboard();
+  };
   window.setV2MyReqFilter = function(flt) {
     window.__v2MyReqFilter = flt;
+    window.__v2MyReqLimit = 30;
     window.renderV2MyRequestsDashboard();
   };
 
@@ -5480,7 +5488,19 @@ setInterval(() => {
 
     const u = getUser();
     const userName = String((u && (u.nama || u.username)) || "").trim().toLowerCase();
-    const userDiv = String((u && u.divisi) || "").trim().toLowerCase();
+    let resolvedDiv = String((u && u.divisi) || "").trim();
+    if (!resolvedDiv && Array.isArray(allTickets)) {
+      const uLoginTmp = String((u && u.username) || "").trim().toLowerCase();
+      let savedIdsTmp = [];
+      try { savedIdsTmp = JSON.parse(localStorage.getItem(getV2ScopedStorageKey("dh_my_tickets")) || "[]"); } catch (e) {}
+      const ownT = [...allTickets].reverse().find(x => {
+        const tid = String(x.ticket_id || x.id || "").trim();
+        const br = String(x.brief || "").toLowerCase();
+        return x.divisi && ((tid && savedIdsTmp.includes(tid)) || (uLoginTmp && br.includes("[req:" + uLoginTmp + "]")));
+      });
+      if (ownT) resolvedDiv = String(ownT.divisi).trim();
+    }
+    const userDiv = resolvedDiv.toLowerCase();
 
     let savedIds = [];
     let savedEmails = [];
@@ -5491,15 +5511,19 @@ setInterval(() => {
       const tid = String(t.ticket_id || t.id || "").trim();
       const emailPemohon = String(t.email || "").trim().toLowerCase();
       const divisi = String(t.divisi || "").trim().toLowerCase();
-
-      if (tid && savedIds.includes(tid)) return true;
-      if (emailPemohon && savedEmails.some(em => emailPemohon === em || emailPemohon.includes(em))) return true;
       const uLogin = String((u && u.username) || "").trim().toLowerCase();
       const briefTxt = String(t.brief || "").toLowerCase();
-      if (userName && emailPemohon && emailPemohon.includes(userName)) return true;
-      if (uLogin && (emailPemohon.includes(uLogin) || briefTxt.includes("[req:" + uLogin + "]"))) return true;
-      if (userDiv && divisi && (divisi === userDiv || divisi.includes(userDiv) || userDiv.includes(divisi))) return true;
-      return false;
+      const uEmail = String((u && u.email) || "").trim().toLowerCase();
+
+      const isMine = (tid && savedIds.includes(tid)) ||
+        (uLogin && briefTxt.includes("[req:" + uLogin + "]")) ||
+        (uLogin && uLogin.length >= 4 && emailPemohon && emailPemohon.split("@")[0] === uLogin) ||
+        (uEmail && emailPemohon && emailPemohon === uEmail);
+
+      if ((window.__v2MyReqScope || "MINE") === "MINE") return isMine;
+
+      const isDiv = userDiv !== "" && divisi !== "" && (divisi === userDiv || divisi.includes(userDiv) || userDiv.includes(divisi));
+      return isMine || isDiv;
     });
 
     // Klasifikasikan setiap tiket ke 4 kategori status + Canceled
@@ -5570,13 +5594,16 @@ setInterval(() => {
     cardsGrid.className = "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4";
     const statusLabels = ["1. Unassigned (Antrean)", "2. On Progress", "3. Revision / Preview", "4. Done (Selesai)"];
 
-    [...visibleTickets].reverse().forEach(t => {
+    const reversedAll = [...visibleTickets].reverse();
+    const curLimit = window.__v2MyReqLimit || 30;
+    const slicedTickets = reversedAll.slice(0, curLimit);
+    slicedTickets.forEach(t => {
       const tid = String(t.ticket_id || t.id || "-").trim();
       const prog = String(t.progress || "Belum Dikerjakan");
       const pic = String(t.pic || "").trim();
       const hasPic = pic !== "" && pic !== "-" && !/belum|unassigned|none|null/i.test(pic);
       const dl = t.deadline || "-";
-      const judul = String(t.brief || t.jenis_konten || "Request Desain").trim();
+      const judul = String(t.brief || t.jenis_konten || "Request Desain").replace(/\[Req:[^\]]+\]/gi, "").trim();
       const jenis = String(t.jenis_konten || "-").trim();
       const outLinks = typeof window.extractTicketOutputLinks === "function" ? window.extractTicketOutputLinks(t) : [];
       const cat = classifyTicket(t);
@@ -5621,6 +5648,18 @@ setInterval(() => {
     });
 
     wrap.appendChild(cardsGrid);
+    if (reversedAll.length > slicedTickets.length) {
+      const rem = reversedAll.length - slicedTickets.length;
+      const moreWrap = document.createElement("div");
+      moreWrap.className = "pt-2 pb-6 flex justify-center";
+      const moreBtn = document.createElement("button");
+      moreBtn.type = "button";
+      moreBtn.onclick = () => window.loadMoreV2MyReq();
+      moreBtn.className = "px-5 py-2.5 rounded-full text-xs font-extrabold bg-white/[0.06] hover:bg-amber-500/20 text-amber-300 border border-amber-500/35 transition cursor-pointer";
+      moreBtn.innerText = "Muat 30 Tiket Sebelumnya (Sisa " + rem + " tiket)";
+      moreWrap.appendChild(moreBtn);
+      wrap.appendChild(moreWrap);
+    }
   };
 
   const prevSwitch = window.switchV2BoardMode;
@@ -5882,6 +5921,13 @@ document.addEventListener("submit", (e) => {
     // 1. Sembunyikan menu Monthly Report di sidebar kiri
     const repBtn = document.getElementById("v2-t-report");
     if (repBtn) repBtn.style.display = "none";
+    const bcBtn = document.getElementById("v2-t-broadcast");
+    if (bcBtn) bcBtn.style.display = "none";
+    document.querySelectorAll("#v2-sidebar button, #v2-sidebar a").forEach(el => {
+      if (/broadcast/i.test(el.innerText || "")) {
+        el.style.setProperty("display", "none", "important");
+      }
+    });
 
     // Ubah label "Board Desainer" di sidebar kiri menjadi "Request Saya"
     const boardLbl = document.querySelector("#v2-t-board .v2-lbl");
@@ -6053,9 +6099,13 @@ window.setV2MyReqScope = function(s) { window.__v2MyReqScope = s; window.renderV
       const tid = String(t.ticket_id || t.id || "").trim();
       const em = String(t.email || "").trim().toLowerCase();
       const br = String(t.brief || "").toLowerCase();
-      return (tid && savedIds.includes(tid)) || (em && savedEmails.includes(em)) ||
-        (uLogin && (em.split("@")[0] === uLogin || br.includes("[req:" + uLogin + "]"))) ||
-        (uName.length >= 4 && em.split("@")[0] === uName);
+      const uEmail = String((u && u.email) || "").trim().toLowerCase();
+
+      if (tid && savedIds.includes(tid)) return true;
+      if (uLogin && br.includes("[req:" + uLogin + "]")) return true;
+      if (uLogin && uLogin.length >= 4 && em && em.split("@")[0] === uLogin) return true;
+      if (uEmail && em && em === uEmail) return true;
+      return false;
     };
 
     let rawDiv = String((u && u.divisi) || "").trim();
@@ -6437,4 +6487,468 @@ window.setV2MyReqScope = function(s) { window.__v2MyReqScope = s; window.renderV
       }
     }
   }, 500);
+})();
+
+
+(function autoPullLatestTicketAfterSubmit() {
+  if (window.__v2AutoPullSubmitBound) return;
+  window.__v2AutoPullSubmitBound = true;
+
+  async function pullAndUpdateLatestId() {
+    if (typeof SCRIPT_URL === "undefined") return;
+    try {
+      const res = await fetch(SCRIPT_URL + "?t=" + Date.now());
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0 && data[0].ticket_id !== undefined) {
+        allTickets = data;
+        if (typeof renderTickets === "function") renderTickets();
+        if (typeof renderV2MyRequestsDashboard === "function") renderV2MyRequestsDashboard();
+
+        const minExpected = window.__v2MaxTicketBeforeSubmit || 0;
+        const sorted = [...allTickets].sort((a, b) => {
+          const na = parseInt(String(a.ticket_id || "0").replace(/\D/g, ""), 10) || 0;
+          const nb = parseInt(String(b.ticket_id || "0").replace(/\D/g, ""), 10) || 0;
+          return nb - na;
+        });
+        const newest = sorted[0];
+        const newestNum = newest ? (parseInt(String(newest.ticket_id || "0").replace(/\D/g, ""), 10) || 0) : 0;
+
+        if (newest && newestNum > minExpected) {
+          const exactId = String(newest.ticket_id).trim();
+          window.__v2LatestConfirmedTicketId = exactId;
+          const valEl = document.getElementById("v2-inline-tid-val");
+          if (valEl) valEl.innerText = exactId;
+          try {
+            const key = getV2ScopedStorageKey("dh_my_tickets");
+            const saved = JSON.parse(localStorage.getItem(key) || "[]");
+            if (!saved.includes(exactId)) {
+              saved.push(exactId);
+              localStorage.setItem(key, JSON.stringify(saved));
+            }
+          } catch (e) {}
+        }
+      }
+    } catch (e) {}
+  }
+
+  document.addEventListener("submit", (e) => {
+    if (e.target && e.target.id === "request-form") {
+      setTimeout(pullAndUpdateLatestId, 900);
+      setTimeout(pullAndUpdateLatestId, 2200);
+    }
+  }, true);
+})();
+
+
+(function addOptimisticRequesterCard() {
+  if (window.__v2OptReqCardBound) return;
+  window.__v2OptReqCardBound = true;
+
+  document.addEventListener("submit", (e) => {
+    const form = e.target;
+    if (!form || form.id !== "request-form") return;
+    if (!Array.isArray(allTickets)) return;
+
+    const u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+    const divVal = form.querySelector('select[id*="divisi"], select[name*="divisi"]')?.value || (u && u.divisi) || "-";
+    const jenisVal = Array.from(form.querySelectorAll("select")).find(s => !/divisi|prio|urg/i.test(s.id || s.name || ""))?.value || "Request Baru";
+    const dlVal = form.querySelector('input[type="date"]')?.value || "-";
+    const emailVal = form.querySelector('input[type="email"], input[placeholder*="gmail"], input[placeholder*="email"]')?.value || "";
+    const briefVal = (form.querySelector("textarea")?.value || "Sedang menyinkronkan brief...").replace(/\[Req:[^\]]+\]/gi, "").trim();
+
+    const tempTicket = {
+      ticket_id: "MENYINKRONKAN...",
+      divisi: divVal,
+      jenis_konten: jenisVal,
+      deadline: dlVal,
+      email: emailVal,
+      brief: briefVal,
+      pic: "",
+      progress: "Belum Dikerjakan",
+      __isTempOptimistic: true
+    };
+
+    allTickets.push(tempTicket);
+    if (typeof renderV2MyRequestsDashboard === "function") renderV2MyRequestsDashboard();
+  }, true);
+})();
+
+
+(function startLiveRequesterBackgroundSync() {
+  if (window.__v2ReqLiveSyncStarted) return;
+  window.__v2ReqLiveSyncStarted = true;
+
+  let lastDataFingerprint = "";
+
+  setInterval(async () => {
+    if (document.hidden || window.__v2BoardMode !== "my_requests") return;
+    if (typeof SCRIPT_URL === "undefined") return;
+    try {
+      const res = await fetch(SCRIPT_URL + "?t=" + Date.now());
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0 && data[0].ticket_id !== undefined) {
+        const fp = data.slice(-15).map(x => x.ticket_id + ":" + x.pic + ":" + x.progress).join("|") + "#" + data.length;
+        if (fp !== lastDataFingerprint) {
+          lastDataFingerprint = fp;
+          allTickets = data;
+          if (typeof renderTickets === "function") renderTickets();
+          if (typeof renderV2MyRequestsDashboard === "function") renderV2MyRequestsDashboard();
+        }
+      }
+    } catch (e) {}
+  }, 8000);
+})();
+
+
+(function setupMonthlyHighUrgencyQuota() {
+  if (window.__v2HighQuotaInstalled) return;
+  window.__v2HighQuotaInstalled = true;
+
+  const MAX_HIGH_PER_MONTH = 5;
+
+  function parseTicketMonthYear(t) {
+    let raw = String(t.timestamp || t.tanggal || t.tgl_request || t.waktu || t.created_at || t.date || "").trim();
+    if (!raw && t.deadline) {
+      raw = (typeof formatCleanDate === "function") ? String(formatCleanDate(t.deadline)).trim() : String(t.deadline).trim();
+    }
+    if (!raw) return null;
+
+    // 1. Format ISO YYYY-MM-DD
+    const ymd = raw.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
+    if (ymd) {
+      return { year: parseInt(ymd[1], 10), month: parseInt(ymd[2], 10) };
+    }
+
+    // 2. Format DD/MM/YYYY atau DD-MM-YYYY
+    const dmy = raw.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
+    if (dmy) {
+      return { month: parseInt(dmy[2], 10), year: parseInt(dmy[3], 10) };
+    }
+
+    // 3. Format nama bulan Indonesia/Inggris (misal "23 Des 2026" atau "23 Dec 2026")
+    const monthsMap = {
+      jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6,
+      jul: 7, agu: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12
+    };
+    const txtMatch = raw.match(/(\d{1,2})\s+([a-zA-Z]{3,})\s+(\d{4})/);
+    if (txtMatch) {
+      const mKey = txtMatch[2].slice(0, 3).toLowerCase();
+      if (monthsMap[mKey]) {
+        return { month: monthsMap[mKey], year: parseInt(txtMatch[3], 10) };
+      }
+    }
+
+    const dObj = new Date(raw);
+    if (!isNaN(dObj.getTime())) {
+      return { month: dObj.getMonth() + 1, year: dObj.getFullYear() };
+    }
+    return null;
+  }
+
+  window.getDivisionHighTokenStatus = function(divName) {
+    const cleanDiv = String(divName || "").trim().toLowerCase();
+    const now = new Date();
+    const curMonth = now.getMonth() + 1;
+    const curYear = now.getFullYear();
+
+    if (!cleanDiv || !Array.isArray(allTickets)) {
+      return { used: 0, remaining: MAX_HIGH_PER_MONTH, max: MAX_HIGH_PER_MONTH };
+    }
+
+    const matchedTickets = allTickets.filter(t => {
+      if (t.__isTempOptimistic) return false;
+      const numId = parseInt(String(t.ticket_id || t.id || "0").replace(/\D/g, ""), 10) || 0;
+      if (numId > 0 && numId < 8046) return false;
+
+      const tDiv = String(t.divisi || "").trim().toLowerCase();
+      if (tDiv !== cleanDiv) return false;
+      const urg = String(t.urgency || "").trim().toUpperCase();
+      if (urg !== "HIGH") return false;
+      const prog = String(t.progress || "").trim().toLowerCase();
+      if (prog.includes("cancel") || prog.includes("batal")) return false;
+
+      const my = parseTicketMonthYear(t);
+      return my && my.month === curMonth && my.year === curYear;
+    });
+
+    const used = matchedTickets.length;
+    const usedIds = matchedTickets.map(x => x.ticket_id || x.id).filter(Boolean);
+    const remaining = Math.max(0, MAX_HIGH_PER_MONTH - used);
+    return { used, remaining, max: MAX_HIGH_PER_MONTH, usedIds };
+  };
+
+  function enforceQuotaOnForm() {
+    const form = document.getElementById("request-form");
+    if (!form) return;
+
+    const divSel = form.querySelector('select[id*="divisi"], select[name*="divisi"]') || Array.from(form.querySelectorAll("select"))[0];
+    const selectedDiv = divSel ? String(divSel.value || "").trim() : "";
+
+    const u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+    const isAdmin = u && String(u.role || "").trim().toUpperCase() === "ADMIN";
+
+    // Cari atau buat lencana indikator Token High di dalam form
+    let badgeEl = document.getElementById("v2-high-token-badge");
+    if (!badgeEl && divSel && divSel.parentElement) {
+      badgeEl = document.createElement("div");
+      badgeEl.id = "v2-high-token-badge";
+      badgeEl.className = "mt-2 px-3 py-2 rounded-xl text-[11px] font-semibold flex items-center justify-between gap-2 transition";
+      divSel.parentElement.appendChild(badgeEl);
+    }
+
+    if (!selectedDiv) {
+      if (badgeEl) badgeEl.classList.add("hidden");
+      return;
+    }
+
+    const st = window.getDivisionHighTokenStatus(selectedDiv);
+    if (badgeEl) {
+      badgeEl.classList.remove("hidden");
+      if (st.remaining > 0) {
+        badgeEl.className = "mt-2.5 p-3 rounded-xl text-xs bg-amber-500/10 border border-amber-500/25 text-amber-200 space-y-1";
+        badgeEl.innerHTML =
+          '<div class="flex items-center justify-between gap-2"><span class="font-bold text-slate-200">Kuota High Priority</span><span class="font-mono font-bold text-amber-400">' + st.remaining + ' / ' + st.max + ' tersisa</span></div>' +
+          '<div class="text-[11px] text-slate-400">Reset otomatis setiap tanggal 1.</div>';
+      } else {
+        badgeEl.className = "mt-2.5 p-3 rounded-xl text-xs bg-rose-500/10 border border-rose-500/30 text-rose-200 space-y-1";
+        badgeEl.innerHTML =
+          '<div class="flex items-center justify-between gap-2"><span class="font-bold text-rose-300">Kuota High Priority Habis</span><span class="font-mono font-bold text-rose-400">0 / ' + st.max + ' tersisa</span></div>' +
+          '<div class="text-[11px] text-slate-400">Minimal deadline H+4 (Medium) hingga reset tanggal 1.</div>';
+      }
+    }
+
+    // Jika token habis & bukan Admin, paksa prioritas High turun ke Medium
+    const urgInp = form.querySelector('select[id*="urg"], select[name*="urg"], input[id*="urg"], input[name*="urg"]') ||
+      Array.from(form.querySelectorAll("select")).find(s => Array.from(s.options).some(o => /^high$/i.test(o.value)));
+
+    if (urgInp && urgInp.tagName === "SELECT") {
+      const highOpt = Array.from(urgInp.options).find(o => /^high$/i.test(o.value));
+      if (highOpt) {
+        const shouldLock = st.remaining <= 0 && !isAdmin;
+        highOpt.disabled = shouldLock;
+        highOpt.text = shouldLock ? "High (Kuota Bulan Ini Habis)" : "High";
+      }
+      if (st.remaining <= 0 && !isAdmin && /^high$/i.test(String(urgInp.value))) {
+        urgInp.value = "Medium";
+      }
+    }
+  }
+
+  setInterval(enforceQuotaOnForm, 400);
+
+  // Validasi terakhir tepat saat form disubmit agar mustahil lolos sebagai High jika kuota 0/5
+  document.addEventListener("submit", (e) => {
+    const form = e.target;
+    if (!form || form.id !== "request-form") return;
+    const u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+    const isAdmin = u && String(u.role || "").trim().toUpperCase() === "ADMIN";
+    if (isAdmin) return;
+
+    const divSel = form.querySelector('select[id*="divisi"], select[name*="divisi"]') || Array.from(form.querySelectorAll("select"))[0];
+    const selectedDiv = divSel ? String(divSel.value || "").trim() : "";
+    if (!selectedDiv) return;
+
+    const st = window.getDivisionHighTokenStatus(selectedDiv);
+    if (st.remaining <= 0) {
+      const urgInp = form.querySelector('input[id*="urg"], select[id*="urg"], input[name*="urg"], select[name*="urg"]');
+      if (urgInp && String(urgInp.value).toUpperCase() === "HIGH") {
+        urgInp.value = "Medium";
+      }
+      if (typeof showToast === "function") {
+        showToast("Kuota Urgency HIGH divisi " + selectedDiv + " bulan ini sudah habis (0/5). Prioritas otomatis disesuaikan ke Medium.", "info");
+      }
+    }
+  }, true);
+})();
+
+
+(function guardUrgencyDropdownSetter() {
+  if (window.__v2UrgSetterGuarded) return;
+  window.__v2UrgSetterGuarded = true;
+
+  function attachGuard() {
+    const form = document.getElementById("request-form");
+    if (!form) return;
+    const urgSel = Array.from(form.querySelectorAll("select")).find(s =>
+      Array.from(s.options).some(o => /^high$/i.test(o.value))
+    );
+    if (!urgSel || urgSel.__setterPatched) return;
+    urgSel.__setterPatched = true;
+
+    const protoDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+    if (!protoDesc || !protoDesc.set) return;
+
+    Object.defineProperty(urgSel, "value", {
+      get() {
+        return protoDesc.get.call(this);
+      },
+      set(val) {
+        if (/^high$/i.test(String(val || "").trim())) {
+          const divSel = form.querySelector('select[id*="divisi"], select[name*="divisi"]') || Array.from(form.querySelectorAll("select"))[0];
+          const divVal = divSel ? String(divSel.value || "").trim() : "";
+          const uObj = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+          const isAdm = uObj && String(uObj.role || "").toUpperCase() === "ADMIN";
+          const qSt = (typeof window.getDivisionHighTokenStatus === "function" && divVal)
+            ? window.getDivisionHighTokenStatus(divVal)
+            : { remaining: 5 };
+          if (!isAdm && qSt.remaining <= 0) {
+            val = "Medium";
+          }
+        }
+        return protoDesc.set.call(this, val);
+      }
+    });
+  }
+
+  attachGuard();
+  setInterval(attachGuard, 300);
+})();
+
+
+(function syncFormAutoPriorityWithQuota() {
+  if (window.__v2SyncFormPrioDone) return;
+  window.__v2SyncFormPrioDone = true;
+
+  function recalcFormUrgencyNow() {
+    const form = document.getElementById("request-form");
+    if (!form) return;
+
+    const dateInp = form.querySelector('input[type="date"]');
+    const divSel = form.querySelector('select[id*="divisi"], select[name*="divisi"]') || Array.from(form.querySelectorAll("select"))[0];
+    const urgSel = Array.from(form.querySelectorAll("select")).find(s =>
+      Array.from(s.options).some(o => /^high$/i.test(o.value))
+    );
+    if (!dateInp || !dateInp.value || !urgSel) return;
+
+    const parts = String(dateInp.value).split("-");
+    if (parts.length !== 3) return;
+    const targetDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diffDays = Math.round((targetDate - today) / (1000 * 60 * 60 * 24));
+
+    let desired = "Low";
+    if (diffDays <= 3) desired = "High";
+    else if (diffDays <= 5) desired = "Medium";
+
+    if (desired === "High") {
+      const divVal = divSel ? String(divSel.value || "").trim() : "";
+      const uObj = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+      const isAdm = uObj && String(uObj.role || "").toUpperCase() === "ADMIN";
+      const qSt = (typeof window.getDivisionHighTokenStatus === "function" && divVal)
+        ? window.getDivisionHighTokenStatus(divVal)
+        : { remaining: 5 };
+      if (!isAdm && qSt.remaining <= 0) {
+        desired = "Medium";
+      }
+    }
+
+    if (urgSel.value !== desired) {
+      urgSel.value = desired;
+    }
+  }
+
+  document.addEventListener("change", (e) => {
+    if (e.target && e.target.closest("#request-form")) {
+      recalcFormUrgencyNow();
+    }
+  }, true);
+
+  document.addEventListener("input", (e) => {
+    if (e.target && e.target.closest("#request-form")) {
+      recalcFormUrgencyNow();
+    }
+  }, true);
+})();
+
+
+(function enforceMinimumMediumDeadlineDate() {
+  if (window.__v2MinH4DateGuarded) return;
+  window.__v2MinH4DateGuarded = true;
+
+  function formatYMD(d) {
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return yyyy + "-" + mm + "-" + dd;
+  }
+
+  function syncDateMinLimit() {
+    const form = document.getElementById("request-form");
+    if (!form) return;
+
+    const dateInp = form.querySelector('input[type="date"]');
+    const divSel = form.querySelector('select[id*="divisi"], select[name*="divisi"]') || Array.from(form.querySelectorAll("select"))[0];
+    if (!dateInp || !divSel) return;
+
+    const divVal = String(divSel.value || "").trim();
+    const uObj = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+    const isAdm = uObj && String(uObj.role || "").toUpperCase() === "ADMIN";
+    const qSt = (typeof window.getDivisionHighTokenStatus === "function" && divVal)
+      ? window.getDivisionHighTokenStatus(divVal)
+      : { remaining: 5 };
+
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const minH4Date = new Date(today);
+    minH4Date.setDate(today.getDate() + 4);
+    const minH4Str = formatYMD(minH4Date);
+    const todayStr = formatYMD(today);
+
+    if (!isAdm && divVal && qSt.remaining <= 0) {
+      // Kunci kalender minimal H+4
+      if (dateInp.min !== minH4Str) {
+        dateInp.min = minH4Str;
+      }
+      // Jika tanggal yang sedang terisi lebih cepat dari H+4, geser otomatis ke H+4
+      if (dateInp.value && dateInp.value < minH4Str) {
+        dateInp.value = minH4Str;
+        dateInp.dispatchEvent(new Event("change", { bubbles: true }));
+        if (typeof showToast === "function") {
+          showToast("Kuota High Priority divisi " + divVal + " habis (0/5). Tanggal dibutuhkan disesuaikan ke minimal H+4 (Medium).", "info");
+        }
+      }
+    } else {
+      // Kembalikan batas normal kalender ke hari ini (H+0)
+      if (dateInp.min !== todayStr) {
+        dateInp.min = todayStr;
+      }
+    }
+  }
+
+  setInterval(syncDateMinLimit, 350);
+
+  // Validasi terakhir tepat saat form disubmit agar tanggal < H+4 tidak bisa lolos saat kuota habis
+  document.addEventListener("submit", (e) => {
+    const form = e.target;
+    if (!form || form.id !== "request-form") return;
+    const dateInp = form.querySelector('input[type="date"]');
+    const divSel = form.querySelector('select[id*="divisi"], select[name*="divisi"]') || Array.from(form.querySelectorAll("select"))[0];
+    if (!dateInp || !divSel) return;
+
+    const divVal = String(divSel.value || "").trim();
+    const uObj = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+    const isAdm = uObj && String(uObj.role || "").toUpperCase() === "ADMIN";
+    const qSt = (typeof window.getDivisionHighTokenStatus === "function" && divVal)
+      ? window.getDivisionHighTokenStatus(divVal)
+      : { remaining: 5 };
+
+    if (!isAdm && divVal && qSt.remaining <= 0) {
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const minH4Date = new Date(today);
+      minH4Date.setDate(today.getDate() + 4);
+      const minH4Str = formatYMD(minH4Date);
+
+      if (!dateInp.value || dateInp.value < minH4Str) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        dateInp.value = minH4Str;
+        dateInp.dispatchEvent(new Event("change", { bubbles: true }));
+        if (typeof showToast === "function") {
+          showToast("Kuota High Priority habis (0/5). Minimal tanggal dibutuhkan adalah " + minH4Str + " (H+4).", "error");
+        }
+      }
+    }
+  }, true);
 })();
