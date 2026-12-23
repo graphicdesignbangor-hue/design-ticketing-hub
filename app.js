@@ -21,7 +21,7 @@
         const uObj = new URL(urlStr);
         if (!uObj.searchParams.has("key")) uObj.searchParams.set("key", CLIENT_API_KEY);
         if (u) {
-          if (u.role) uObj.searchParams.set("role", String(u.role).toUpperCase());
+          // Role diverifikasi langsung oleh server dari sheet USERS berdasarkan username
           let uDivSend = String(u.divisi || "").trim();
           if (!uDivSend) {
             try {
