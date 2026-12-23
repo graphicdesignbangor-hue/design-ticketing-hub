@@ -1,4 +1,12 @@
 
+try {
+  const _uAdmRaw = localStorage.getItem("designhub_user") || sessionStorage.getItem("designhub_user");
+  if (_uAdmRaw && JSON.parse(_uAdmRaw)?.role?.toUpperCase() === "ADMIN") {
+    document.body.classList.add("v2-role-admin");
+  }
+} catch (e) {}
+
+
 (function attachSecureScriptUrlInterceptor() {
   if (window.__v2SecureFetchInstalled) return;
   window.__v2SecureFetchInstalled = true;
@@ -7089,4 +7097,28 @@ window.setV2MyReqScope = function(s) { window.__v2MyReqScope = s; window.renderV
     }
     return origSetItem(key, val);
   };
+})();
+
+
+(function enforceAdminOnlyBroadcast() {
+  if (window.__v2AdminBroadcastGuarded) return;
+  window.__v2AdminBroadcastGuarded = true;
+
+  setInterval(() => {
+    let u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+    if (!u) {
+      try {
+        const raw = localStorage.getItem("designhub_user") || sessionStorage.getItem("designhub_user");
+        if (raw) u = JSON.parse(raw);
+      } catch (e) {}
+    }
+    const isAdmin = u && String(u.role || "").trim().toUpperCase() === "ADMIN";
+    document.body.classList.toggle("v2-role-admin", isAdmin);
+
+    document.querySelectorAll("#v2-sidebar button, #v2-sidebar a").forEach(el => {
+      if (/broadcast/i.test(el.innerText || "")) {
+        el.style.setProperty("display", isAdmin ? "" : "none", "important");
+      }
+    });
+  }, 250);
 })();
