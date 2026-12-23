@@ -7067,3 +7067,26 @@ window.setV2MyReqScope = function(s) { window.__v2MyReqScope = s; window.renderV
     }
   }, 250);
 })();
+
+
+(function guardAdminSessionOverwrite() {
+  if (window.__v2AdminSessionGuarded) return;
+  window.__v2AdminSessionGuarded = true;
+
+  const origSetItem = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = function(key, val) {
+    if (key === "designhub_user") {
+      try {
+        const prev = JSON.parse(localStorage.getItem("designhub_user") || "null");
+        const next = JSON.parse(val || "null");
+        // Jika user sedang login sebagai ADMIN dan ada form registrasi yang mencoba menimpa tanpa logout, cegah penimpaan role
+        const loginScr = document.getElementById("login-screen");
+        const isLoginHidden = loginScr && loginScr.classList.contains("hidden");
+        if (prev && String(prev.role || "").toUpperCase() === "ADMIN" && isLoginHidden && next && String(next.role || "").toUpperCase() === "REQUESTER") {
+          return;
+        }
+      } catch (e) {}
+    }
+    return origSetItem(key, val);
+  };
+})();
