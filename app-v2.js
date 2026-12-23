@@ -1,3 +1,49 @@
+
+(function attachSecureScriptUrlInterceptor() {
+  if (window.__v2SecureFetchInstalled) return;
+  window.__v2SecureFetchInstalled = true;
+
+  const CLIENT_API_KEY = "DH_BANGOR_2026_SECURE_KEY";
+  const baseFetch = window.fetch;
+
+  window.fetch = function(resource, init) {
+    try {
+      const urlStr = typeof resource === "string" ? resource : (resource && resource.url ? resource.url : "");
+      if (urlStr && urlStr.indexOf("macros/s/") !== -1) {
+        let u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
+        if (!u) {
+          try {
+            const raw = localStorage.getItem("designhub_user") || sessionStorage.getItem("designhub_user");
+            if (raw) u = JSON.parse(raw);
+          } catch (e) {}
+        }
+
+        const uObj = new URL(urlStr);
+        if (!uObj.searchParams.has("key")) uObj.searchParams.set("key", CLIENT_API_KEY);
+        if (u) {
+          if (u.role) uObj.searchParams.set("role", String(u.role).toUpperCase());
+          let uDivSend = String(u.divisi || "").trim();
+          if (!uDivSend) {
+            try {
+              const m = JSON.parse(localStorage.getItem("dh_pending_reg_meta") || "null");
+              if (m && m.divisi) uDivSend = String(m.divisi).trim();
+            } catch (e) {}
+          }
+          if (uDivSend) uObj.searchParams.set("divisi", uDivSend);
+          if (u.username) uObj.searchParams.set("username", String(u.username));
+        }
+
+        if (typeof resource === "string") {
+          resource = uObj.toString();
+        } else {
+          resource = new Request(uObj.toString(), resource);
+        }
+      }
+    } catch (err) {}
+    return baseFetch.apply(this, arguments);
+  };
+})();
+
 window.__v2MyReqScope = "MINE";
 
 (function interceptNewTicketResponse() {
