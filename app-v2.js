@@ -17,7 +17,7 @@ try {
   window.fetch = function(resource, init) {
     try {
       const urlStr = typeof resource === "string" ? resource : (resource && resource.url ? resource.url : "");
-      if (urlStr && urlStr.indexOf("macros/s/") !== -1) {
+      if (urlStr && urlStr.indexOf("macros/s/") !== -1) { if (!window.__v2ScriptUrl) window.__v2ScriptUrl = urlStr.split("?")[0];
         let u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
         if (!u) {
           try {
@@ -48,7 +48,7 @@ try {
         }
       }
     } catch (err) {}
-    return baseFetch.apply(this, arguments);
+    const finalU=typeof resource==="string"?resource:(resource&&resource.url?resource.url:"");if(finalU.indexOf("macros/s/")!==-1&&!finalU.includes("username=")&&!finalU.includes("type=")&&(!init||!init.method||init.method.toUpperCase()==="GET")){return Promise.resolve(new Response("[]",{status:200,headers:{"Content-Type":"application/json"}}));}return baseFetch.apply(this, arguments);
   };
 })();
 
@@ -137,6 +137,7 @@ if (window.location.search.includes("v=")) {
 }
 if (!localStorage.getItem("designhub_v2_reset")) { localStorage.removeItem("designhub_tickets_cache"); localStorage.setItem("designhub_v2_reset", "true"); }
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxIliMNUAkW63E-Bb1jdCFm4sbjGivcrzgiacr_5Iz8szgR4kxtsqJM-8_qcP4W49BI/exec";
+window.__DH_API_ENDPOINT = SCRIPT_URL;
 const DESIGNERS = [
   "ARYA", "ALI", "DIFA", "FAJRI", "FARREL", "YOVAN", "RIZQI", 
   "ADE", "YULIO", "ALL GD", "NANAS", "IPEH", "ORANG", 
@@ -1024,6 +1025,7 @@ function toggleInsights() {
 
 function renderInsights() {
   // 1. TOP DESIGNER LEADERBOARD (Berdasarkan status Selesai)
+  if (document.body.classList.contains("v2-role-requester")) { if (typeof window.__applyFullGlobalInsights === "function") window.__applyFullGlobalInsights(); return; }
   const lbEl = document.getElementById("widget-leaderboard");
   if (lbEl) {
     lbEl.innerHTML = "";
@@ -1051,7 +1053,7 @@ function renderInsights() {
   }
 
     // 5. TOP DIVISI PALING SERING URGENT (HIGH)
-  const urgDivEl = document.getElementById("widget-urgent-divisions");
+  if(document.body.classList.contains("v2-role-requester")){if(typeof window.__applyFullGlobalInsights==="function")window.__applyFullGlobalInsights();return;}const urgDivEl = document.getElementById("widget-urgent-divisions");
   if (urgDivEl) {
     urgDivEl.innerHTML = "";
     const highCounts = {};
@@ -1102,7 +1104,7 @@ function renderInsights() {
   }
 
   // 3. BEBAN KERJA AKTIF (Workload Bar)
-  const wlEl = document.getElementById("widget-workload");
+  const rEl=document.getElementById("widget-deadline-radar");if(rEl&&typeof d.urgentRadarCount==="number"){const b=rEl.parentElement?.querySelector("span");if(b)b.innerText=String(d.urgentRadarCount);rEl.innerHTML=d.urgentRadarCount===0?"<div class=\"text-zinc-500\">Aman! Tidak ada tiket mepet deadline.</div>":"<div class=\"text-rose-400 font-bold\">"+d.urgentRadarCount+" tiket mendekati deadline (<= 2 hari).</div>";}const wlEl = document.getElementById("widget-workload");
   if (wlEl) {
     wlEl.innerHTML = "";
     const active = allTickets.filter(t => !isTicketInactive(t.progress));
@@ -3186,14 +3188,14 @@ function initRobotGuide() {
       { label: "🔥 Cek Urgent", action: () => { document.getElementById("radar-btn")?.click(); toggleRobotBubble(false); } },
       { label: "📊 Reportku", action: () => { showRobotPersonalReport(); } },
       { label: "Template Brief", action: () => { openRobotBriefHelper(); } },
-      { label: "🧭 Panduan", action: () => { startOnboardingTour(); } }
+      { label: "🧭 Panduan", action: () => { window.__allowManualV2Tour=true; window.openV2BotTour(true); } }
     );
   } else {
     buttons = [
       { label: "➕ Request Desain", action: () => { const btn = Array.from(document.querySelectorAll("nav button, header button")).find(b => /request|form/i.test(b.innerText)); if (btn) btn.click(); toggleRobotBubble(false); } },
       { label: "💬 Tanya Tim", action: () => { if (typeof toggleChatDrawer === "function") toggleChatDrawer(); toggleRobotBubble(false); } },
       { label: "Template Brief", action: () => { openRobotBriefHelper(); } },
-      { label: "🧭 Panduan", action: () => { startOnboardingTour(); } }
+      { label: "🧭 Panduan", action: () => { window.openV2BotTour(); } }
     ];
   }
 
@@ -3213,7 +3215,7 @@ function initRobotGuide() {
   const tourKey = "designhub_tour_done_" + currentUser.username;
   if (!localStorage.getItem(tourKey) && !window.__tourAutoStarted) {
     window.__tourAutoStarted = true;
-    setTimeout(() => startOnboardingTour(), 1400);
+    setTimeout(() => window.openV2BotTour(), 1400);
   }
 }
 
@@ -3391,6 +3393,7 @@ function getTourStepsByRole(role) {
 }
 
 function startOnboardingTour() {
+  
   if (!currentUser) return;
   toggleRobotBubble(false);
   currentTourSteps = getTourStepsByRole(currentUser.role);
@@ -4867,11 +4870,7 @@ function getActiveV2TourSteps() {
         desc: "Klik foto profil Anda di pojok kiri atas sidebar kapan saja untuk mengganti foto profil, nama tampilan, atau username Anda.",
         target: "#v2-sidebar > div:first-child > div:first-child"
       },
-      {
-        title: "3. Pantau Request & Ajukan Desain Baru",
-        desc: "Gunakan kartu status (Unassigned, On Progress, Revision, Done) untuk melacak progres tiket dan membuka file hasil desain. Klik tombol '+ Buat Request Baru' di kanan atas untuk mengajukan brief baru.",
-        target: "#v2-desk-hub-bar"
-      }
+      { target: "#v2-myreq-stats", title: "3. Pantau Status Request Anda", desc: "Klik kartu status (Semua Request, Unassigned, On Progress, Revision, Done) di atas untuk menyaring progres tiket Anda maupun rekan Satu Divisi." }, { target: "#v2-myreq-new-btn", title: "4. Ajukan Request Desain Baru", desc: "Klik tombol + Buat Request Baru untuk mengisi brief desain baru, memilih divisi, serta memantau sisa kuota High Priority bulan ini." }
     ];
   }
 
@@ -4915,7 +4914,7 @@ window.renderV2BotTourStep = function() {
   }
 };
 
-window.openV2BotTour = function() {
+window.openV2BotTour = function() { if (!window.__manualGuideClicked) return;
   window.__v2TourIdx = 0;
   document.getElementById("v2-bot-tour-overlay")?.classList.remove("hidden");
   window.renderV2BotTourStep();
@@ -4944,19 +4943,13 @@ window.closeV2BotTour = function() {
 // Otomatis jalankan Bot Tour saat pertama kali masuk v2 (atau lewat parameter ?tour=1 dari update v1)
 setTimeout(() => {
   const params = new URLSearchParams(window.location.search);
-  if (params.get("tour") === "1" || !localStorage.getItem("designhub_v2_tour_done")) {
-    window.openV2BotTour();
-    if (params.get("tour") === "1") {
-      window.history.replaceState({}, "", "v2.html");
-    }
-  }
 }, 900);
 
 
 document.addEventListener("click", (e) => {
-  const panduanBtn = e.target.closest("#ai-guide-bubble button");
+  const panduanBtn = e.target.closest("#ai-guide-bubble button, #ai-guide-bubble a, #ai-guide-bubble [onclick], #ai-guide-bubble div, #ai-guide-bubble span");
   if (!panduanBtn) return;
-  if (/panduan/i.test(panduanBtn.innerText || "")) {
+  if (/panduan/i.test(panduanBtn.innerText || "")) { window.__manualGuideClicked = true;
     e.preventDefault();
     e.stopImmediatePropagation();
     document.getElementById("ai-guide-bubble")?.classList.add("hidden");
@@ -6021,7 +6014,7 @@ document.addEventListener("submit", (e) => {
 })();
 
 
-(function autoLaunchTourOncePerDevice() { return;
+(function autoLaunchTourOncePerDevice() { return; return;
   if (window.__v2AutoTourChecked) return;
   window.__v2AutoTourChecked = true;
 
@@ -7021,7 +7014,7 @@ window.setV2MyReqScope = function(s) { window.__v2MyReqScope = s; window.renderV
     const curUser = u ? String(u.username || "").trim().toLowerCase() : "";
 
     // Jika role atau user berubah (misal Logout -> Login akun Admin/Designer)
-    if (curRole !== lastLoggedRole || curUser !== lastLoggedUser) {
+    if (curRole !== "" && (curRole !== lastLoggedRole || curUser !== lastLoggedUser)) {
       lastLoggedRole = curRole;
       lastLoggedUser = curUser;
 
@@ -7118,7 +7111,7 @@ window.setV2MyReqScope = function(s) { window.__v2MyReqScope = s; window.renderV
 
 
 (function killLegacyV1GuideModal() {
-  if (window.__v2LegacyGuideKilled) return;
+  return;
   window.__v2LegacyGuideKilled = true;
 
   // Tandai kunci panduan lama v1 sebagai sudah selesai agar tidak pernah dipicu lagi
@@ -7137,3 +7130,232 @@ window.setV2MyReqScope = function(s) { window.__v2MyReqScope = s; window.renderV
     });
   }, 200);
 })();
+
+
+
+(function instantFetchAfterLogin(){if(window.__v2InstantLoginFetch)return;window.__v2InstantLoginFetch=true;let lastU="";setInterval(()=>{let u=null;try{u=JSON.parse(localStorage.getItem("designhub_user")||sessionStorage.getItem("designhub_user")||"null");}catch(e){}const uname=u&&u.username?String(u.username).trim().toLowerCase():"";if(uname&&uname!==lastU){lastU=uname;const g=document.getElementById("v2-desks-grid")||document.getElementById("ticket-grid");if(g&&(!Array.isArray(allTickets)||allTickets.length===0)){g.innerHTML="<div class=\"col-span-full py-16 text-center text-xs font-semibold text-amber-400/80 animate-pulse\">Memuat antrean Meja Tim dari server...</div>";}const ep="https://google.comAKfycbxIliMNUAkW63E-Bb1jdCFm4sbjGivcrzgiacr_5Iz8szgR4kxtsqJM-8_qcP4W49BI/exec";if(ep){fetch(ep+"?t="+Date.now()).then(r=>r.json()).then(d=>{if(Array.isArray(d)&&(d.length===0||d[0].ticket_id!==undefined)){allTickets=d;if(typeof renderTickets==="function")renderTickets();if(typeof renderV2TeamDesks==="function")renderV2TeamDesks();if(typeof updateFilterCounts==="function")updateFilterCounts();}}).catch(()=>{});}}},100);})();
+(function enableInstantTicketCache(){if(window.__v2TicketCacheOn)return;window.__v2TicketCacheOn=true;function getCK(){try{const u=JSON.parse(localStorage.getItem("designhub_user")||sessionStorage.getItem("designhub_user")||"null");return u&&u.username?"dh_tcache_"+String(u.username).toLowerCase():"";}catch(e){return "";}}function restoreNow(){const k=getCK();if(!k)return;Object.keys(localStorage).forEach(x=>{if(x.startsWith("dh_tcache_")&&x!==k)localStorage.removeItem(x);});try{const c=JSON.parse(localStorage.getItem(k)||"null");if(Array.isArray(c)&&c.length>0&&(!Array.isArray(allTickets)||allTickets.length===0)){allTickets=c;if(typeof renderTickets==="function")renderTickets();if(typeof renderV2TeamDesks==="function")renderV2TeamDesks();if(typeof renderV2MyRequestsDashboard==="function")renderV2MyRequestsDashboard();if(typeof updateFilterCounts==="function")updateFilterCounts();}}catch(e){}}restoreNow();setInterval(()=>{const k=getCK();if(!k)return;if(Array.isArray(allTickets)&&allTickets.length>0){try{const compact=allTickets.filter(t=>!/done|selesai|cancel|batal/i.test(String(t.progress||""))).concat(allTickets.filter(t=>/done|selesai|cancel|batal/i.test(String(t.progress||""))).slice(-250));localStorage.setItem(k,JSON.stringify(compact));}catch(e){}}else{restoreNow();}},400);})();
+setInterval(()=>{if(document.body.classList.contains("v2-role-requester")){document.querySelectorAll("button").forEach(b=>{if(b.innerText&&b.innerText.trim()==="Semua Tiket")b.style.setProperty("display","none","important");});document.querySelectorAll("#v2-myreq-topbar button").forEach(b=>{if(/semua tiket/i.test(b.innerText||""))b.style.display="none";});}},300);
+(function patchRequesterTourGlow(){if(window.__v2ReqGlowPatched)return;window.__v2ReqGlowPatched=true;const origStep=window.renderV2BotTourStep;if(typeof origStep==="function"){window.renderV2BotTourStep=function(){origStep.apply(this,arguments);const titleEl=document.querySelector("#v2-bot-tour-overlay h3, #v2-bot-tour-card h3, #v2-bot-tour-overlay [class*=\"font-bold\"]");const tTxt=document.getElementById("v2-bot-tour-overlay")?.innerText||"";if(tTxt.includes("3. Pantau Status Request")){const card=Array.from(document.querySelectorAll("div")).find(d=>d.innerText&&d.innerText.includes("Semua Request")&&d.innerText.includes("Unassigned")&&d.children.length>=4&&d.children.length<=6);if(card)card.classList.add("v2-tour-highlight");}else if(tTxt.includes("4. Ajukan Request Desain")){const btn=Array.from(document.querySelectorAll("button")).find(b=>b.innerText&&b.innerText.includes("Buat Request Baru"));if(btn)btn.classList.add("v2-tour-highlight");}};}})();
+
+
+
+
+(function syncFullGlobalInsightsPanel() {
+  if (window.__v2FullGlobalInsightsOn) return;
+  window.__v2FullGlobalInsightsOn = true;
+
+  function getAppsScriptBaseUrl() {
+    return window.__DH_API_ENDPOINT || window.__v2ScriptUrl || "";
+  }
+
+  window.__applyFullGlobalInsights = function applyFullGlobalInsights() {
+    const d = window.__v2GlobalInsightsCache;
+    if (!d) {
+      try { d = JSON.parse(localStorage.getItem("dh_global_insights_cache") || "null"); window.__v2GlobalInsightsCache = d;
+          try { localStorage.setItem("dh_global_insights_cache", JSON.stringify(d)); } catch (e) {} } catch (e) {}
+    }
+    if (!d || !Array.isArray(d.topReqDivs)) return;
+
+    const lbEl = document.getElementById("widget-leaderboard");
+    if (lbEl && Array.isArray(d.topDesigners) && d.topDesigners.length > 0) {
+      const medals = ["🥇", "🥈", "🥉"];
+      lbEl.innerHTML = d.topDesigners.map((x, i) => {
+        const badge = i < 3 ? medals[i] : (i + 1) + ".";
+        return '<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.06]">' +
+          '<span class="font-bold text-slate-200">' + badge + ' ' + x[0] + '</span>' +
+          '<span class="font-extrabold text-amber-400">' + x[1] + ' tiket</span></div>';
+      }).join("");
+    }
+
+    const urgEl = document.getElementById("widget-urgent-divisions");
+    if (urgEl && Array.isArray(d.topUrgentDivs) && d.topUrgentDivs.length > 0) {
+      urgEl.innerHTML = d.topUrgentDivs.map(x =>
+        '<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.06]">' +
+          '<span class="font-bold text-slate-200">' + x[0] + '</span>' +
+          '<span class="px-2 py-0.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-[11px] font-extrabold text-rose-400">' + x[1] + ' High</span></div>'
+      ).join("");
+    }
+
+    const divEl = document.getElementById("widget-divisions");
+    if (divEl && Array.isArray(d.topReqDivs) && d.topReqDivs.length > 0) {
+      divEl.innerHTML = d.topReqDivs.map(x =>
+        '<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.06]">' +
+          '<span class="font-bold text-slate-200">' + x[0] + '</span>' +
+          '<span class="font-extrabold text-slate-300">' + x[1] + ' req</span></div>'
+      ).join("");
+    }
+
+    const wlEl = document.getElementById("widget-workload");
+    if (wlEl && Array.isArray(d.activeWorkload) && d.activeWorkload.length > 0) {
+      const maxVal = Math.max(...d.activeWorkload.map(x => Number(x[1]) || 1), 1);
+      wlEl.innerHTML = d.activeWorkload.map(x => {
+        const pct = Math.min(100, Math.round(((Number(x[1]) || 0) / maxVal) * 100));
+        return '<div class="space-y-1"><div class="flex justify-between text-[11px] font-bold"><span class="text-slate-200">' + x[0] + '</span><span class="text-amber-400">' + x[1] + ' aktif</span></div>' +
+          '<div class="h-1.5 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-amber-500 rounded-full" style="width:' + pct + '%"></div></div></div>';
+      }).join("");
+    }
+  }
+
+  function loadGlobalInsights() {
+    const ep = getAppsScriptBaseUrl();
+    if (!ep) return;
+    const uObj=JSON.parse(localStorage.getItem("designhub_user")||sessionStorage.getItem("designhub_user")||"null");const uParam=uObj&&uObj.username?"&username="+encodeURIComponent(uObj.username):"";fetch(ep+"?type=insights"+uParam)
+      .then(r => r.json())
+      .then(d => {
+        if (d && Array.isArray(d.topReqDivs)) {
+          window.__v2GlobalInsightsCache = d;
+          applyFullGlobalInsights();
+        }
+      })
+      .catch(() => {});
+  }
+
+  // Jalankan terus saat panel Insights terbuka agar tidak tertimpa render lokal divisi
+  setInterval(() => {
+    if (document.body.classList.contains("v2-role-requester") && window.__v2GlobalInsightsCache) {
+      applyFullGlobalInsights();
+    }
+  }, 300);
+
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("button, a");
+    if (b && (/insight|statistik/i.test(b.innerText || "") || /insight/i.test(b.getAttribute("onclick") || ""))) {
+      setTimeout(applyFullGlobalInsights, 50);
+      loadGlobalInsights();
+    }
+  }, true);
+
+  try { applyFullGlobalInsights(); } catch (e) {}
+  loadGlobalInsights();
+})();
+
+
+(function syncSidebarActiveWithInsightsDrawer() {
+  if (window.__v2SidebarInsightsActiveOn) return;
+  window.__v2SidebarInsightsActiveOn = true;
+
+  setInterval(() => {
+    const drawer = document.getElementById("insights-drawer") || Array.from(document.querySelectorAll("aside")).find(a => (a.innerText || "").includes("Design Team Insights"));
+    const isInsightsOpen = drawer && !drawer.classList.contains("hidden") && drawer.offsetWidth > 50;
+    const sbButtons = Array.from(document.querySelectorAll("#v2-sidebar button, #v2-sidebar a"));
+    const insightBtn = sbButtons.find(b => /insight|statistik/i.test(b.innerText || "") || /insight/i.test(b.getAttribute("onclick") || ""));
+
+    if (insightBtn) {
+      if (isInsightsOpen) {
+        sbButtons.forEach(b => {
+          if (b !== insightBtn) b.classList.remove("v2-nav-active", "active", "bg-amber-500/20", "text-amber-400");
+        });
+        insightBtn.classList.add("v2-nav-active", "bg-amber-500/20", "text-amber-400");
+        insightBtn.style.setProperty("background", "rgba(245, 158, 11, 0.22)", "important");
+        insightBtn.style.setProperty("color", "#fbbf24", "important");
+        insightBtn.style.setProperty("border", "1px solid rgba(245, 158, 11, 0.45)", "important");
+      } else {
+        insightBtn.classList.remove("v2-nav-active", "bg-amber-500/20", "text-amber-400");
+        insightBtn.style.removeProperty("background");
+        insightBtn.style.removeProperty("color");
+        insightBtn.style.removeProperty("border");
+      }
+    }
+  }, 200);
+})();
+
+
+
+
+
+
+
+
+(function v2InsightsAndNavFinal() {
+  if (window.__v2InsightsAndNavFinal) return;
+  window.__v2InsightsAndNavFinal = true;
+
+  function detectActiveUsername() {
+    if (typeof currentUser !== "undefined" && currentUser && currentUser.username) {
+      return String(currentUser.username).trim();
+    }
+    for (const store of [localStorage, sessionStorage]) {
+      for (let i = 0; i < store.length; i++) {
+        const k = store.key(i);
+        if (!k || k.startsWith("dh_")) continue;
+        try {
+          const val = JSON.parse(store.getItem(k));
+          if (val && typeof val === "object" && val.username && val.role) {
+            return String(val.username).trim();
+          }
+        } catch (e) {}
+      }
+    }
+    return "";
+  }
+
+  function loadAllImmediate() {
+    const uname = detectActiveUsername();
+    if (!uname) return false;
+    const ep = window.__DH_API_ENDPOINT || (typeof SCRIPT_URL !== "undefined" ? SCRIPT_URL : "");
+    if (!ep) return false;
+
+    const encU = encodeURIComponent(uname);
+
+    // 1. Fetch daftar tiket milik user/divisi
+    fetch(ep + "?t=" + Date.now() + "&username=" + encU)
+      .then(r => r.json())
+      .then(d => {
+        if (Array.isArray(d) && d.length > 0) {
+          allTickets = d;
+          if (typeof renderTickets === "function") renderTickets();
+          if (typeof renderV2MyRequestsDashboard === "function") renderV2MyRequestsDashboard();
+          if (typeof renderV2TeamDesks === "function") renderV2TeamDesks();
+          if (typeof updateFilterCounts === "function") updateFilterCounts();
+        }
+      })
+      .catch(() => {});
+
+    // 2. Fetch data global Design Team Insights lintas divisi
+    fetch(ep + "?type=insights&username=" + encU)
+      .then(r => r.json())
+      .then(d => {
+        if (d && Array.isArray(d.topReqDivs)) {
+          window.__v2GlobalInsightsCache = d;
+          try { localStorage.setItem("dh_global_insights_cache", JSON.stringify(d)); } catch (e) {}
+          if (typeof window.__applyFullGlobalInsights === "function") window.__applyFullGlobalInsights();
+        }
+      })
+      .catch(() => {});
+
+    return true;
+  }
+
+  // Terapkan cache global insights 0ms sejak awal
+  try { const c = JSON.parse(localStorage.getItem("dh_global_insights_cache") || "null"); if (c && c.topReqDivs) { window.__v2GlobalInsightsCache = c; if (typeof window.__applyFullGlobalInsights === "function") window.__applyFullGlobalInsights(); } } catch (e) {}
+
+  // Jalankan fetch segera saat sesi user terbaca (tanpa menunggu lama)
+  let loadedOnce = loadAllImmediate();
+  const bootPoller = setInterval(() => {
+    if (!loadedOnce) {
+      loadedOnce = loadAllImmediate();
+    } else {
+      clearInterval(bootPoller);
+    }
+  }, 80);
+
+  // Sinkronkan highlight tombol #v2-t-report (Insights) di sidebar berdasarkan posisi nyata #insights-drawer di layar
+  setInterval(() => {
+    const dr = document.getElementById("insights-drawer");
+    let isOpen = false;
+    if (dr) {
+      const rect = dr.getBoundingClientRect();
+      const style = getComputedStyle(dr);
+      isOpen = style.display !== "none" && style.visibility !== "hidden" && rect.width > 100 && rect.right > 80 && rect.left < window.innerWidth - 80;
+    }
+    document.body.classList.toggle("v2-insights-open", isOpen);
+
+    const visBtns=Array.from(document.querySelectorAll("#v2-sidebar button")).filter(el=>el.offsetParent!==null&&!el.closest("[onclick*=Profile]"));const b1=visBtns.find(b=>b.classList.contains("bg-amber-500/15")&&!String(b.getAttribute("onclick")||"").includes("toggleInsights"))||visBtns[0];const b3=visBtns.find(b=>String(b.getAttribute("onclick")||"").includes("toggleInsights"))||visBtns[visBtns.length>3?3:2];if(b1&&b3){b1.removeAttribute("style");b3.removeAttribute("style");if(!window.__v2SbObs){window.__v2SbObs=new MutationObserver(()=>{const open=document.body.classList.contains("v2-insights-open");if(open){if(b1.classList.contains("bg-amber-500/15"))b1.classList.remove("bg-amber-500/15","text-amber-400","border-amber-500/30");if(!b3.classList.contains("bg-amber-500/15"))b3.classList.add("bg-amber-500/15","text-amber-400","border-amber-500/30");}});window.__v2SbObs.observe(b1,{attributes:true,attributeFilter:["class"]});window.__v2SbObs.observe(b3,{attributes:true,attributeFilter:["class"]});}if(isOpen){if(b1.classList.contains("bg-amber-500/15"))b1.classList.remove("bg-amber-500/15","text-amber-400","border-amber-500/30");if(!b3.classList.contains("bg-amber-500/15"))b3.classList.add("bg-amber-500/15","text-amber-400","border-amber-500/30");}else{if(b3.classList.contains("bg-amber-500/15"))b3.classList.remove("bg-amber-500/15","text-amber-400","border-amber-500/30");}}
+    if (isOpen && typeof window.__applyFullGlobalInsights === "function") {
+      window.__applyFullGlobalInsights();
+    }
+  }, 100);
+})();
+
+(function fastAdminDesignerDesksBoot(){if(window.__v2FastDesksBoot)return;window.__v2FastDesksBoot=true;tryRestoreStudioCache();function tryRestoreStudioCache(){const u=(typeof currentUser!=="undefined"&&currentUser)?currentUser:null;if(!u)return;const r=String(u.role||"").trim().toUpperCase();if(r!=="ADMIN"&&r!=="DESIGNER")return;if(!Array.isArray(allTickets)||allTickets.length<5){try{const c=JSON.parse(localStorage.getItem("dh_tcache_studio_all")||"null");if(Array.isArray(c)&&c.length>=5){allTickets=c;if(typeof renderV2TeamDesks==="function")renderV2TeamDesks();if(typeof renderTickets==="function")renderTickets();if(typeof updateFilterCounts==="function")updateFilterCounts();}}catch(e){}}}setInterval(()=>{const u=(typeof currentUser!=="undefined"&&currentUser)?currentUser:null;if(u){const r=String(u.role||"").trim().toUpperCase();if((r==="ADMIN"||r==="DESIGNER")&&Array.isArray(allTickets)&&allTickets.length>=5){try{const compact=allTickets.filter(t=>!/done|selesai|cancel|batal/i.test(String(t.progress||""))).concat(allTickets.filter(t=>/done|selesai|cancel|batal/i.test(String(t.progress||""))).slice(-300));localStorage.setItem("dh_tcache_studio_all",JSON.stringify(compact));}catch(e){}}else{tryRestoreStudioCache();}}},150);})();

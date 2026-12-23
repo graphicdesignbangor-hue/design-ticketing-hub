@@ -1,18 +1,6 @@
 <!DOCTYPE html>
 <html lang="id" class="dark">
 <head>
-<style id="v2-kill-v1-guide">
-  body.v2-layout #guide-modal,
-  body.v2-layout #onboarding-modal,
-  body.v2-layout #welcome-modal,
-  body.v2-layout [id*="guide-modal"],
-  body.v2-layout [id*="onboarding"] {
-    display: none !important;
-    visibility: hidden !important;
-    pointer-events: none !important;
-  }
-</style>
-
 <style id="v2-admin-only-visibility">
   body.v2-layout:not(.v2-role-admin) #v2-t-broadcast,
   body.v2-layout:not(.v2-role-admin) #v2-t-users {
@@ -1069,21 +1057,8 @@
   }
 </style>
 
-<style id="v2-tour-force-visible">
-  #v2-bot-tour-overlay:not(.hidden) {
-    display: flex !important;
-    visibility: visible !important;
-    opacity: 1 !important;
-    z-index: 99999 !important;
-    pointer-events: auto !important;
-  }
-  #v2-bot-tour-overlay:not(.hidden) > div {
-    display: block !important;
-    visibility: visible !important;
-    opacity: 1 !important;
-    z-index: 100000 !important;
-  }
-</style>
+<style id="v2-guide-topmost">#v2-clean-guide-modal{display:flex !important;visibility:visible !important;opacity:1 !important;z-index:2147483647 !important;pointer-events:auto !important}</style>
+<style id="v2-bot-tour-restore">#v2-bot-tour-overlay:not(.hidden){z-index:99990!important;background:rgba(0,0,0,0.65)!important}.v2-tour-highlight{position:relative!important;z-index:99995!important;box-shadow:0 0 0 3px #f59e0b,0 0 28px rgba(245,158,11,0.75)!important;border-radius:16px!important;filter:brightness(1.15)!important}#v2-bot-tour-overlay:not(.hidden) #v2-bot-tour-card,#v2-bot-tour-overlay:not(.hidden) > div{z-index:99999!important} /*display:flex!important;align-items:center!important;justify-content:center!important;visibility:visible!important;opacity:1!important;z-index:2147483647!important;pointer-events:auto!important;background:rgba(0,0,0,0.68)!important}#v2-bot-tour-overlay:not(.hidden) #v2-bot-tour-card,#v2-bot-tour-overlay:not(.hidden) > div{display:block!important;visibility:visible!important;opacity:1!important;position:relative!important;z-index:2147483647!important;pointer-events:auto!important}</style>
 </head>
 <body class="v2-layout" class="relative min-h-screen antialiased selection:bg-indigo-500 selection:text-white">
 <aside id="v2-sidebar" class="fixed top-0 left-0 bottom-0 w-[68px] z-[80] bg-[#090D16] border-r border-white/[0.07] flex flex-col justify-between py-3.5 px-2.5 select-none">
@@ -1913,7 +1888,7 @@
       </div>
     </div>
   </div>
-<script src="app-v2.js?v=1798007167289"></script>
+<script src="app-v2.js?v=1798013072927"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 
