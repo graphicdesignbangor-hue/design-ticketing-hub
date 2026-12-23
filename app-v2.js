@@ -6021,7 +6021,7 @@ document.addEventListener("submit", (e) => {
 })();
 
 
-(function autoLaunchTourOncePerDevice() {
+(function autoLaunchTourOncePerDevice() { return;
   if (window.__v2AutoTourChecked) return;
   window.__v2AutoTourChecked = true;
 
